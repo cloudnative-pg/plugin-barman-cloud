@@ -11,8 +11,8 @@ require (
 	github.com/cloudnative-pg/cloudnative-pg v1.30.2
 	github.com/cloudnative-pg/cnpg-i v0.6.0
 	github.com/cloudnative-pg/cnpg-i-machinery v0.4.2
-	github.com/cloudnative-pg/machinery v0.7.0
-	github.com/onsi/ginkgo/v2 v2.34.0
+	github.com/cloudnative-pg/machinery v0.7.1
+	github.com/onsi/ginkgo/v2 v2.35.0
 	github.com/onsi/gomega v1.44.0
 	github.com/spf13/cobra v1.10.2
 	github.com/spf13/viper v1.21.0
