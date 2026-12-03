@@ -249,6 +249,27 @@ tasks:
     status:
       - \[ "$(docker inspect -f {{`'{{.State.Running}}'`}} "{{ .DAGGER_ENGINE_CONTAINER_NAME }}" 2> /dev/null )" == 'true' \]
 
+  # Collect the licenses of the Go dependencies, to be shipped with the plugin image.
+  update-licenses:
+    desc: Save the licenses of the Go dependencies in licenses/go-licenses
+    run: once
+    deps:
+      - start-registry
+      - start-dagger-engine-for-local-builds
+    env:
+      # renovate: datasource=git-refs depName=docker lookupName=https://github.com/purpleclay/daggerverse currentValue=main
+      DAGGER_DOCKER_SHA: ee12c1a4a2630e194ec20c5a9959183e3a78c192
+      _EXPERIMENTAL_DAGGER_RUNNER_HOST: docker-container://{{ .DAGGER_ENGINE_CONTAINER_NAME }}
+    vars:
+      # renovate: datasource=go depName=github.com/google/go-licenses/v2
+      GO_LICENSES_VERSION: v2.0.1
+    cmds:
+      - go install github.com/google/go-licenses/v2@{{.GO_LICENSES_VERSION}}
+      # go-licenses exits non-zero on dependencies it cannot classify: do not fail the build for that.
+      - go-licenses save ./... --save_path licenses/go-licenses --force || true
+      - chmod a+rw -R licenses/go-licenses
+      - find licenses/go-licenses \( -name '*.mod' -or -name '*.go' \) -delete
+
   # We build an image and push it to a local registry.
   # The name is always `plugin-barman-cloud:testing`.
   build-plugin-image:
@@ -256,6 +277,7 @@ tasks:
     deps:
       - start-registry
       - start-dagger-engine-for-local-builds
+      - update-licenses
     env:
       # renovate: datasource=git-refs depName=docker lookupName=https://github.com/purpleclay/daggerverse currentValue=main
       DAGGER_DOCKER_SHA: ee12c1a4a2630e194ec20c5a9959183e3a78c192
@@ -377,6 +399,8 @@ tasks:
 
   publish:
     desc: Build and publish a container image for the plugin
+    deps:
+      - update-licenses
     requires:
       # We expect this to run in a GitHub workflow, so we put a few GitHub-specific vars here
       # to prevent running this task locally by accident.
