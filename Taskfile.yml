@@ -14,6 +14,9 @@ includes:
   ci-machinery-olm:
     # renovate: datasource=git-refs depName=ci-machinery lookupName=https://github.com/cloudnative-pg/ci-machinery currentValue=main
     taskfile: https://raw.githubusercontent.com/cloudnative-pg/ci-machinery/48cbe0ba1f52b144b1499a5e84dd097043a482d9/taskfiles/taskfile.olm.yaml
+  ci-machinery-utils:
+    # renovate: datasource=git-refs depName=ci-machinery lookupName=https://github.com/cloudnative-pg/ci-machinery currentValue=main
+    taskfile: https://raw.githubusercontent.com/cloudnative-pg/ci-machinery/29b357d73c7f22db4331b2fa4d39c0156862cc25/taskfiles/taskfile.utils.yaml
 
 # Variables that are shared across tasks.
 vars:
@@ -101,6 +104,7 @@ tasks:
   uncommitted:
     desc: Check for uncommitted changes
     deps:
+      - update-license
       - manifest-main
       - apidoc
       - wordlist-ordered
@@ -251,24 +255,12 @@ tasks:
 
   # Collect the licenses of the Go dependencies, to be shipped with the plugin image.
   update-licenses:
-    desc: Save the licenses of the Go dependencies in licenses/go-licenses
+    desc: Save the licenses of the Go dependencies in licenses/go
     run: once
-    deps:
-      - start-registry
-      - start-dagger-engine-for-local-builds
-    env:
-      # renovate: datasource=git-refs depName=docker lookupName=https://github.com/purpleclay/daggerverse currentValue=main
-      DAGGER_DOCKER_SHA: ee12c1a4a2630e194ec20c5a9959183e3a78c192
-      _EXPERIMENTAL_DAGGER_RUNNER_HOST: docker-container://{{ .DAGGER_ENGINE_CONTAINER_NAME }}
-    vars:
-      # renovate: datasource=go depName=github.com/google/go-licenses/v2
-      GO_LICENSES_VERSION: v2.0.1
     cmds:
-      - go install github.com/google/go-licenses/v2@{{.GO_LICENSES_VERSION}}
-      # go-licenses exits non-zero on dependencies it cannot classify: do not fail the build for that.
-      - go-licenses save ./... --save_path licenses/go-licenses --force || true
-      - chmod a+rw -R licenses/go-licenses
-      - find licenses/go-licenses \( -name '*.mod' -or -name '*.go' \) -delete
+      - task: ci-machinery-utils:go-licenses
+        vars:
+          OUTPUT_DIR: licenses/go
 
   # We build an image and push it to a local registry.
   # The name is always `plugin-barman-cloud:testing`.
@@ -277,7 +269,6 @@ tasks:
     deps:
       - start-registry
       - start-dagger-engine-for-local-builds
-      - update-licenses
     env:
       # renovate: datasource=git-refs depName=docker lookupName=https://github.com/purpleclay/daggerverse currentValue=main
       DAGGER_DOCKER_SHA: ee12c1a4a2630e194ec20c5a9959183e3a78c192
@@ -401,8 +392,6 @@ tasks:
 
   publish:
     desc: Build and publish a container image for the plugin
-    deps:
-      - update-licenses
     requires:
       # We expect this to run in a GitHub workflow, so we put a few GitHub-specific vars here
       # to prevent running this task locally by accident.
