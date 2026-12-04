@@ -26,6 +26,8 @@ jobs:
           node-version: lts/*
       - name: Install QEMU static binaries
         uses: docker/setup-qemu-action@v4
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
       - name: Install Task
         uses: arduino/setup-task@v3.0.0
       - name: Install Dagger
