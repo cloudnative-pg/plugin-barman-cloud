@@ -398,28 +398,31 @@ tasks:
       # When set, the published images are written to this file as
       # {"plugin": "<image>", "sidecar": "<image>"}.
       OUTPUT_FILE: '{{.OUTPUT_FILE | default ""}}'
-      # Set only with OUTPUT_FILE: dagger saves each published image there instead of printing it.
-      PLUGIN_OUT: '{{if .OUTPUT_FILE}}-o {{.OUTPUT_FILE}}.plugin{{end}}'
-      SIDECAR_OUT: '{{if .OUTPUT_FILE}}-o {{.OUTPUT_FILE}}.sidecar{{end}}'
-    env:
-      # renovate: datasource=git-refs depName=docker lookupName=https://github.com/purpleclay/daggerverse currentValue=main
-      DAGGER_DOCKER_SHA: ee12c1a4a2630e194ec20c5a9959183e3a78c192
+      # Set only with OUTPUT_FILE: buildx saves each build's metadata (image name and digest) there.
+      PLUGIN_OUT: '{{if .OUTPUT_FILE}}--metadata-file {{.OUTPUT_FILE}}.plugin{{end}}'
+      SIDECAR_OUT: '{{if .OUTPUT_FILE}}--metadata-file {{.OUTPUT_FILE}}.sidecar{{end}}'
     cmds:
       - defer: '[ -z "{{.OUTPUT_FILE}}" ] || rm -f "{{.OUTPUT_FILE}}.plugin" "{{.OUTPUT_FILE}}.sidecar"'
+      - echo "$REGISTRY_PASSWORD" | docker login ghcr.io --username "$REGISTRY_USER" --password-stdin
+      # The output and attest options match docker-bake.hcl in cloudnative-pg/postgres-containers.
       - >
-        GITHUB_REF= dagger call {{.PLUGIN_OUT}} -m github.com/purpleclay/daggerverse/docker@${DAGGER_DOCKER_SHA}
-        --registry ghcr.io --username $REGISTRY_USER --password env:REGISTRY_PASSWORD
-        build --dir . --file containers/Dockerfile.plugin --args GO_VERSION={{.GO_VERSION}} --platform linux/amd64 --platform linux/arm64
-        publish --ref {{.PLUGIN_IMAGE_NAME}} --tags {{.IMAGE_VERSION}}
+        docker buildx build {{.PLUGIN_OUT}} --file containers/Dockerfile.plugin --build-arg GO_VERSION={{.GO_VERSION}}
+        --platform linux/amd64,linux/arm64
+        --output type=image,oci-mediatypes=true,oci-artifact=true,push=true
+        --attest type=provenance,mode=max --attest type=sbom
+        --tag {{.PLUGIN_IMAGE_NAME}}:{{.IMAGE_VERSION}} .
       - >
-        GITHUB_REF= dagger call {{.SIDECAR_OUT}} -m github.com/purpleclay/daggerverse/docker@${DAGGER_DOCKER_SHA}
-        --registry ghcr.io --username $REGISTRY_USER --password env:REGISTRY_PASSWORD
-        build --dir . --file containers/Dockerfile.sidecar --args GO_VERSION={{.GO_VERSION}} --platform linux/amd64 --platform linux/arm64
-        publish --ref {{.SIDECAR_IMAGE_NAME}} --tags {{.IMAGE_VERSION}}
+        docker buildx build {{.SIDECAR_OUT}} --file containers/Dockerfile.sidecar --build-arg GO_VERSION={{.GO_VERSION}}
+        --platform linux/amd64,linux/arm64
+        --output type=image,oci-mediatypes=true,oci-artifact=true,push=true
+        --attest type=provenance,mode=max --attest type=sbom
+        --tag {{.SIDECAR_IMAGE_NAME}}:{{.IMAGE_VERSION}} .
+      # Same "name:tag@digest" references the dagger publish call used to return.
       - if: '[ -n "{{.OUTPUT_FILE}}" ]'
         cmd: >
-          printf '{"plugin": "%s", "sidecar": "%s"}\n'
-          "$(head -n1 '{{.OUTPUT_FILE}}.plugin')" "$(head -n1 '{{.OUTPUT_FILE}}.sidecar')"
+          jq -n --slurpfile p '{{.OUTPUT_FILE}}.plugin' --slurpfile s '{{.OUTPUT_FILE}}.sidecar'
+          '{plugin: ($p[0]."image.name" + "@" + $p[0]."containerimage.digest"),
+          sidecar: ($s[0]."image.name" + "@" + $s[0]."containerimage.digest")}'
           > '{{.OUTPUT_FILE}}'
 
   controller-gen:
