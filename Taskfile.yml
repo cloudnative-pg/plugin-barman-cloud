@@ -282,6 +282,7 @@ tasks:
       - >
         GITHUB_REF= dagger -s call -m github.com/purpleclay/daggerverse/docker@${DAGGER_DOCKER_SHA}
         build --dir . --file containers/Dockerfile.sidecar --args GO_VERSION={{.GO_VERSION}} --platform linux/amd64
+        --args BUILD_VERSION={{.BUILD_VERSION | default "dev"}}
         publish --ref {{ .E2E_REGISTRY_NAME }}:{{ .E2E_REGISTRY_PORT }}/sidecar-barman-cloud --tags testing
 
   build-images:
@@ -419,6 +420,7 @@ tasks:
         GITHUB_REF= dagger call {{.SIDECAR_OUT}} -m github.com/purpleclay/daggerverse/docker@${DAGGER_DOCKER_SHA}
         --registry ghcr.io --username $REGISTRY_USER --password env:REGISTRY_PASSWORD
         build --dir . --file containers/Dockerfile.sidecar --args GO_VERSION={{.GO_VERSION}} --platform linux/amd64 --platform linux/arm64
+        --args BUILD_VERSION={{.BUILD_VERSION}}
         publish --ref {{.SIDECAR_IMAGE_NAME}} --tags {{.IMAGE_VERSION}}
       - if: '[ -n "{{.OUTPUT_FILE}}" ]'
         cmd: >
