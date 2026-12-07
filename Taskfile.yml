@@ -256,8 +256,6 @@ tasks:
     deps:
       - start-registry
       - start-dagger-engine-for-local-builds
-    vars:
-      PLUGIN_BARMAN_CLOUD_VERSION: "testing"
     env:
       # renovate: datasource=git-refs depName=docker lookupName=https://github.com/purpleclay/daggerverse currentValue=main
       DAGGER_DOCKER_SHA: ee12c1a4a2630e194ec20c5a9959183e3a78c192
@@ -265,9 +263,9 @@ tasks:
     cmds:
       - >
         GITHUB_REF= dagger -s call -m github.com/purpleclay/daggerverse/docker@${DAGGER_DOCKER_SHA}
-        build --dir . --file containers/Dockerfile.plugin --args GO_VERSION={{.GO_VERSION}}
-        --args PLUGIN_BARMAN_CLOUD_VERSION={{.PLUGIN_BARMAN_CLOUD_VERSION}} --platform linux/amd64
-        publish --ref ghcr.io/jbattiato/plugin-barman-cloud --tags testing
+        build --dir . --file containers/Dockerfile.plugin --args GO_VERSION={{.GO_VERSION}} --platform linux/amd64
+        --args BUILD_VERSION={{.BUILD_VERSION | default "dev"}}
+        publish --ref {{ .E2E_REGISTRY_NAME }}:{{ .E2E_REGISTRY_PORT }}/plugin-barman-cloud --tags testing
 
   # We build an image and push it to a local registry.
   # The name is always `sidecar-barman-cloud:testing`.
@@ -404,7 +402,8 @@ tasks:
       # Set only with OUTPUT_FILE: dagger saves each published image there instead of printing it.
       PLUGIN_OUT: '{{if .OUTPUT_FILE}}-o {{.OUTPUT_FILE}}.plugin{{end}}'
       SIDECAR_OUT: '{{if .OUTPUT_FILE}}-o {{.OUTPUT_FILE}}.sidecar{{end}}'
-      PLUGIN_BARMAN_CLOUD_VERSION: "{{ .IMAGE_VERSION }}"
+      # Version baked into the image labels. Defaults to the image tag
+      BUILD_VERSION: '{{.BUILD_VERSION | default .IMAGE_VERSION}}'
     env:
       # renovate: datasource=git-refs depName=docker lookupName=https://github.com/purpleclay/daggerverse currentValue=main
       DAGGER_DOCKER_SHA: ee12c1a4a2630e194ec20c5a9959183e3a78c192
@@ -413,8 +412,8 @@ tasks:
       - >
         GITHUB_REF= dagger call {{.PLUGIN_OUT}} -m github.com/purpleclay/daggerverse/docker@${DAGGER_DOCKER_SHA}
         --registry ghcr.io --username $REGISTRY_USER --password env:REGISTRY_PASSWORD
-        build --dir . --file containers/Dockerfile.plugin --args GO_VERSION={{.GO_VERSION}}
-        --args PLUGIN_BARMAN_CLOUD_VERSION={{.PLUGIN_BARMAN_CLOUD_VERSION}} --platform linux/amd64 --platform linux/arm64
+        build --dir . --file containers/Dockerfile.plugin --args GO_VERSION={{.GO_VERSION}} --platform linux/amd64 --platform linux/arm64
+        --args BUILD_VERSION={{.BUILD_VERSION}}
         publish --ref {{.PLUGIN_IMAGE_NAME}} --tags {{.IMAGE_VERSION}}
       - >
         GITHUB_REF= dagger call {{.SIDECAR_OUT}} -m github.com/purpleclay/daggerverse/docker@${DAGGER_DOCKER_SHA}
@@ -610,6 +609,7 @@ tasks:
         docker buildx build --builder {{.DOCKER_BUILDER}} --push
         --platform {{.PLATFORMS}}
         --file {{.DOCKERFILE}} --build-arg GO_VERSION={{.GO_VERSION}}
+        --build-arg BUILD_VERSION={{.BUILD_VERSION | default "dev"}}
         --tag {{.IMAGE}}
         .
 
