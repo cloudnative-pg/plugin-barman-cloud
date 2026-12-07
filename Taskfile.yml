@@ -251,12 +251,13 @@ tasks:
       - \[ "$(docker inspect -f {{`'{{.State.Running}}'`}} "{{ .DAGGER_ENGINE_CONTAINER_NAME }}" 2> /dev/null )" == 'true' \]
 
   # Collect the licenses of the dependencies, to be shipped with the container images.
+  # The licenses of the sidecar Python dependencies are collected while building
+  # the sidecar image, see containers/Dockerfile.sidecar.
   update-licenses:
-    desc: Save the licenses of the Go and Python dependencies in licenses/
+    desc: Save the licenses of the Go dependencies in licenses/
     run: once
     deps:
       - update-go-licenses
-      - update-python-licenses
 
   update-go-licenses:
     desc: Save the licenses of the Go dependencies in licenses/go
@@ -282,31 +283,6 @@ tasks:
           --args "save" --args "{{ .PACKAGES }}" --args "--save_path=/licenses/{{ .DEST }}"
           --args "--ignore=github.com/cloudnative-pg/plugin-barman-cloud"
           directory --path /licenses export --path licenses
-
-  # Install the sidecar requirements in a venv built like the sidecar image's
-  # one, then extract the license files from each package's .dist-info.
-  update-python-licenses:
-    desc: Save the licenses of the sidecar Python dependencies in licenses/python
-    run: once
-    cmds:
-      - >
-        GITHUB_REF= dagger --progress plain core container
-        from --address=debian:trixie-slim
-        with-env-variable --name=DEBIAN_FRONTEND --value=noninteractive
-        with-exec --args="apt-get,update,-qq"
-        with-exec --args="apt-get,install,-y,-qq,--no-install-recommends,python3,python3-venv,python3-pip,python3-dev,build-essential,libpq-dev,liblz4-dev,libsnappy-dev"
-        with-file --path=/build/sidecar-requirements.txt --source=containers/sidecar-requirements.txt
-        with-file --path=/build/python-licenses.py --source=hack/python-licenses.py
-        with-exec --args="python3,-m,venv,--without-pip,/venv"
-        with-exec --args="python3,-m,pip,--python,/venv/bin/python,install,--quiet,--no-cache-dir,--break-system-packages,-r,/build/sidecar-requirements.txt"
-        with-exec --args="/venv/bin/python,-I,/build/python-licenses.py,/licenses"
-        directory --path=/licenses
-        export --path=licenses/python --wipe
-    sources:
-      - containers/sidecar-requirements.txt
-      - hack/python-licenses.py
-    generates:
-      - licenses/python/**/*
 
   # We build an image and push it to a local registry.
   # The name is always `plugin-barman-cloud:testing`.
