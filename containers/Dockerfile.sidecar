@@ -117,9 +117,9 @@ COPY --from=pythonbuilder /venv /venv
 COPY --from=pythonbuilder /dependencies/usr/lib /usr/lib
 COPY --from=pythonbuilder /dependencies/usr/bin/tar /usr/bin/tar
 COPY --from=gobuilder /workspace/manager /manager
-# Copy Go Licenses
-COPY ../licenses/ licenses/
-COPY ../LICENSE licenses/
+# Copy the licenses of the Go and Python dependencies
+COPY ../licenses/ /licenses/
+COPY ../LICENSE /licenses/
 
 # Compile all Python bytecode as root to avoid runtime compilation
 USER 0:0
