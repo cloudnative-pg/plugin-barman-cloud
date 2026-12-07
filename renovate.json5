@@ -44,6 +44,7 @@
       matchStrings: [
         '# renovate: datasource=(?<datasource>[a-z-.]+?) depName=(?<depName>[^\\s]+?)(?: (?:lookupName|packageName)=(?<packageName>[^\\s]+?))?(?: versioning=(?<versioning>[^\\s]+?))?(?: extractVersion=(?<extractVersion>[^\\s]+?))?(?: currentValue=(?<currentValue>[^\\s]+?))?\\s+[A-Za-z0-9_]+?_SHA\\s*:\\s*["\']?(?<currentDigest>[a-f0-9]+?)["\']?\\s',
         '# renovate: datasource=(?<datasource>[a-z-.]+?) depName=(?<depName>[^\\s]+?)(?: (?:lookupName|packageName)=(?<packageName>[^\\s]+?))?(?: versioning=(?<versioning>[^\\s]+?))?(?: extractVersion=(?<extractVersion>[^\\s]+?))?\\s+[A-Za-z0-9_]+?_VERSION\\s*:\\s*["\']?(?<currentValue>.+?)["\']?\\s',
+        '# renovate: datasource=(?<datasource>[a-z-.]+?) depName=(?<depName>[^\\s]+?)(?: (?:lookupName|packageName)=(?<packageName>[^\\s]+?))?(?: currentValue=(?<currentValue>[^\\s]+?))?\\s+taskfile\\s*:\\s*https://raw\\.githubusercontent\\.com/[^/\\s]+/[^/\\s]+/(?<currentDigest>[a-f0-9]{40})/',
       ],
     },
     {
@@ -71,6 +72,7 @@
       customType: 'regex',
       managerFilePatterns: [
         '/(^|/)hack/.+\\.yaml$/',
+        '/(^|/)config/scorecard/patches/.+\\.yaml$/',
       ],
       matchStrings: [
         '#\\s*renovate:\\s*datasource=(?<datasource>[a-z-.]+?)\\s+depName=(?<depName>[^\\s]+?)(?:\\s+versioning=(?<versioning>[^\\s]+?))?\\s*\\n\\s*#\\s*Version:\\s*(?<currentValue>[^\\s]+?)\\s*\\n\\s*image:\\s*[^@\\s]+@(?<currentDigest>sha256:[a-f0-9]+)',
@@ -141,7 +143,7 @@
     {
       matchFileNames: [
         'web/package.json',
-        'web/yarn.lock',
+        'web/package-lock.json',
       ],
       groupName: 'documentation dependencies',
     },

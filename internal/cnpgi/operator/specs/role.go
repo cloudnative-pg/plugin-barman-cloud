@@ -20,6 +20,7 @@ SPDX-License-Identifier: Apache-2.0
 package specs
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 
@@ -55,7 +56,7 @@ func BuildRoleRules(barmanObjects []barmancloudv1.ObjectStore) []rbacv1.PolicyRu
 
 	for _, barmanObject := range barmanObjects {
 		barmanObjectsSet.Put(barmanObject.Name)
-		for _, secret := range CollectSecretNamesFromCredentials(&barmanObject.Spec.Configuration.BarmanCredentials) {
+		for _, secret := range barmanObject.Spec.Configuration.SecretNames() {
 			secretsSet.Put(secret)
 		}
 	}
@@ -136,7 +137,7 @@ func BuildRoleBinding(
 			{
 				Kind:      "ServiceAccount",
 				APIGroup:  "",
-				Name:      cluster.Name,
+				Name:      cmp.Or(cluster.Spec.ServiceAccountName, cluster.Name),
 				Namespace: cluster.Namespace,
 			},
 		},

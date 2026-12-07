@@ -30,10 +30,10 @@ kubectl get deployment -n cnpg-system cnpg-controller-manager \
 Example output:
 
 ```output
-ghcr.io/cloudnative-pg/cloudnative-pg:1.26.0
+ghcr.io/cloudnative-pg/cloudnative-pg:1.30.1
 ```
 
-The version **must be 1.26 or newer**.
+The version **must be 1.30 or newer**.
 
 ### cert-manager
 
@@ -135,6 +135,43 @@ deployment "barman-cloud" successfully rolled out
 ```
 
   </TabItem>
+  <TabItem value="olm" label="OperatorHub (OLM)">
+
+The plugin is published on [OperatorHub](https://operatorhub.io/operator/plugin-barman-cloud)
+and can be installed with the [Operator Lifecycle Manager](https://olm.operatorframework.io/)
+(OLM). Follow the installation instructions on that page.
+
+:::important
+This installation method **requires CloudNativePG to be installed through OLM
+as well**. The plugin depends on the CloudNativePG APIs (the `Cluster` and
+`Backup` resources of the `postgresql.cnpg.io` group), so OLM looks for an
+operator it manages that provides them. If CloudNativePG was installed in any
+other way (for example with the manifest or the Helm chart), OLM does not
+detect it and **installs a second CloudNativePG operator** to satisfy the
+dependency, which conflicts with the existing one.
+
+If your CloudNativePG operator is not managed by OLM, use one of the other
+installation methods instead.
+:::
+
+Unlike the other installation methods, OLM **does not create the plugin's TLS
+secrets**. You must provide them after the installation, as described in the
+post-installation section of the
+[OperatorHub page](https://operatorhub.io/operator/plugin-barman-cloud).
+
+Finally, check that the deployment is up and running:
+
+```sh
+kubectl -n <cnpg namespace> rollout status deploy/barman-cloud
+```
+
+Example output:
+
+```output
+deployment "barman-cloud" successfully rolled out
+```
+
+  </TabItem>
 </Tabs>
 
 ---
@@ -160,6 +197,26 @@ The Deployment keeps the `Recreate` strategy: during an upgrade all replicas
 are replaced together, so the plugin is briefly unavailable regardless of the
 replica count. Multiple replicas protect against pod or node loss, not against
 upgrade downtime.
+
+## Restricting the Watched Namespaces
+
+By default the plugin operator works on every namespace. To limit it, set the
+`WATCH_NAMESPACE` environment variable on the plugin Deployment to a
+comma-separated list of namespaces:
+
+```sh
+kubectl -n cnpg-system set env deploy/barman-cloud WATCH_NAMESPACE=app1,app2
+```
+
+The plugin then only handles `Cluster` and `ObjectStore` resources in those
+namespaces. A `Cluster` in any other namespace fails with an error when it
+uses the plugin. When the variable is unset or empty, all namespaces are
+watched.
+
+The variable does not change the RBAC rules that come with the installation.
+To drop the cluster-wide permissions, grant the plugin a namespaced `Role` and
+`RoleBinding` in each listed namespace. Without them in every listed
+namespace, the plugin cannot work.
 
 ## Testing the latest development snapshot
 

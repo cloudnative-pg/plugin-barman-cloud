@@ -24,7 +24,7 @@ spec:
       - name: init-permissions
         # renovate: datasource=docker depName=busybox versioning=docker
         # Version: 1.38.0
-        image: docker.io/library/busybox@sha256:fd7dc98638c8e305f4dc34e979f1c0fdfdcaeb0fbf8fcff77ae834b6da3d7e6e
+        image: docker.io/library/busybox@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4
         command:
         - sh
         - -c
@@ -44,8 +44,8 @@ spec:
       containers:
       - name: object-store
         # renovate: datasource=docker depName=rustfs/rustfs versioning=docker
-        # Version: 1.0.2-glibc
-        image: docker.io/rustfs/rustfs@sha256:1617cf459224b161bde874144f96969421ad07b4eb086a44c38d1fe31f36c595
+        # Version: 1.0.7-glibc
+        image: docker.io/rustfs/rustfs@sha256:a5d5067b6461a2b027df02984cd939947b154ad58ca3e05d5f141193c81a53de
         command:
         - /usr/bin/rustfs
         ports:

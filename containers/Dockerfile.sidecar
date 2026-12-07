@@ -35,9 +35,12 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
 FROM debian:trixie-slim AS pythonbuilder
 WORKDIR /build
 
-# Install postgresql-common and setup pgdg repository first
-RUN apt-get update && \
-    apt-get install -y --no-install-recommends postgresql-common && \
+# Install postgresql-common and setup pgdg repository first.
+# apt only warns when an index fails to download, and the image would
+# silently ship Debian packages instead of PGDG ones. Fail instead.
+RUN echo 'APT::Update::Error-Mode "any";' > /etc/apt/apt.conf.d/99update-error-mode && \
+    apt-get update && \
+    apt-get install -y --no-install-recommends ca-certificates postgresql-common && \
     /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
 
 # Install build dependencies
@@ -45,6 +48,7 @@ RUN apt-get update && \
     apt-get install -y --no-install-recommends \
         python3 \
         python3-venv \
+        python3-pip \
         python3-dev \
         build-essential \
         libpq-dev \
@@ -53,10 +57,10 @@ RUN apt-get update && \
 
 COPY containers/sidecar-requirements.txt .
 
-# Create virtualenv and install dependencies
-RUN python3 -m venv /venv && \
-    /venv/bin/pip install --upgrade pip wheel && \
-    /venv/bin/pip install --no-cache-dir -r sidecar-requirements.txt
+# No pip in the venv: its vendored libraries would ship in the final image
+# and show up in vulnerability scans. Install with the builder's pip instead.
+RUN python3 -m venv --without-pip /venv && \
+    python3 -m pip --python /venv/bin/python install --no-cache-dir -r sidecar-requirements.txt
 
 # Download and extract runtime library packages and their dependencies
 # Using apt-cache to automatically resolve dependencies, filtering out packages
