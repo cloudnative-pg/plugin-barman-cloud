@@ -14,9 +14,6 @@ includes:
   ci-machinery-olm:
     # renovate: datasource=git-refs depName=ci-machinery lookupName=https://github.com/cloudnative-pg/ci-machinery currentValue=main
     taskfile: https://raw.githubusercontent.com/cloudnative-pg/ci-machinery/48cbe0ba1f52b144b1499a5e84dd097043a482d9/taskfiles/taskfile.olm.yaml
-  ci-machinery-utils:
-    # renovate: datasource=git-refs depName=ci-machinery lookupName=https://github.com/cloudnative-pg/ci-machinery currentValue=main
-    taskfile: https://raw.githubusercontent.com/cloudnative-pg/ci-machinery/29b357d73c7f22db4331b2fa4d39c0156862cc25/taskfiles/taskfile.utils.yaml
 
 # Variables that are shared across tasks.
 vars:
@@ -104,7 +101,7 @@ tasks:
   uncommitted:
     desc: Check for uncommitted changes
     deps:
-      - update-license
+      - update-licenses
       - manifest-main
       - apidoc
       - wordlist-ordered
@@ -253,14 +250,63 @@ tasks:
     status:
       - \[ "$(docker inspect -f {{`'{{.State.Running}}'`}} "{{ .DAGGER_ENGINE_CONTAINER_NAME }}" 2> /dev/null )" == 'true' \]
 
-  # Collect the licenses of the Go dependencies, to be shipped with the plugin image.
+  # Collect the licenses of the dependencies, to be shipped with the container images.
   update-licenses:
+    desc: Save the licenses of the Go and Python dependencies in licenses/
+    run: once
+    deps:
+      - update-go-licenses
+      - update-python-licenses
+
+  update-go-licenses:
     desc: Save the licenses of the Go dependencies in licenses/go
     run: once
+    dir: './'
+    vars:
+      SOURCE: '{{ .SOURCE | default "." }}'
+      PACKAGES: '{{ .PACKAGES | default "./..." }}'
+      DEST: '{{ .DEST | default "go" }}'
+    env:
+      # renovate: datasource=git-refs depName=go-licenses lookupName=https://github.com/cloudnative-pg/daggerverse currentValue=main
+      DAGGER_GO_LICENSES_SHA: 33e616b0d0c04ad2c8636850ce415ddee1a7824d
+    # go-licenses only sees the packages built for GOOS/GOARCH, so it runs once
+    # for each architecture in .goreleaser.yml, with the same CGO_ENABLED, and
+    # the exports are merged in licenses/DEST. The directory is removed first,
+    # to drop the licenses of the dependencies that are gone.
     cmds:
-      - task: ci-machinery-utils:go-licenses
-        vars:
-          OUTPUT_DIR: licenses/go
+      - rm -rf licenses/{{ .DEST }}
+      - for: [amd64, arm64]
+        cmd: >
+          GITHUB_REF= dagger -s call -m github.com/cloudnative-pg/daggerverse/go-licenses@${DAGGER_GO_LICENSES_SHA}
+          go-licenses --source {{ .SOURCE }} --env GOARCH={{ .ITEM }} --env CGO_ENABLED=0
+          --args "save" --args "{{ .PACKAGES }}" --args "--save_path=/licenses/{{ .DEST }}"
+          --args "--ignore=github.com/cloudnative-pg/plugin-barman-cloud"
+          directory --path /licenses export --path licenses
+
+  # Install the sidecar requirements in a venv built like the sidecar image's
+  # one, then extract the license files from each package's .dist-info.
+  update-python-licenses:
+    desc: Save the licenses of the sidecar Python dependencies in licenses/python
+    run: once
+    cmds:
+      - >
+        GITHUB_REF= dagger --progress plain core container
+        from --address=debian:trixie-slim
+        with-env-variable --name=DEBIAN_FRONTEND --value=noninteractive
+        with-exec --args="apt-get,update,-qq"
+        with-exec --args="apt-get,install,-y,-qq,--no-install-recommends,python3,python3-venv,python3-pip,python3-dev,build-essential,libpq-dev,liblz4-dev,libsnappy-dev"
+        with-file --path=/build/sidecar-requirements.txt --source=containers/sidecar-requirements.txt
+        with-file --path=/build/python-licenses.py --source=hack/python-licenses.py
+        with-exec --args="python3,-m,venv,--without-pip,/venv"
+        with-exec --args="python3,-m,pip,--python,/venv/bin/python,install,--quiet,--no-cache-dir,--break-system-packages,-r,/build/sidecar-requirements.txt"
+        with-exec --args="/venv/bin/python,-I,/build/python-licenses.py,/licenses"
+        directory --path=/licenses
+        export --path=licenses/python --wipe
+    sources:
+      - containers/sidecar-requirements.txt
+      - hack/python-licenses.py
+    generates:
+      - licenses/python/**/*
 
   # We build an image and push it to a local registry.
   # The name is always `plugin-barman-cloud:testing`.
