@@ -94,8 +94,12 @@ RUN mkdir -p /dependencies /build/downloads && \
 # Final sidecar image using distroless base for minimal size and fewer packages
 FROM gcr.io/distroless/python3-debian13:nonroot
 
+ARG BUILD_VERSION
+
 ENV SUMMARY="CloudNativePG Barman plugin" \
     DESCRIPTION="Container image that provides the barman-cloud sidecar" \
+    AUTHORS="The CloudNativePG Contributors" \
+    VERSION="$BUILD_VERSION" \
     PATH="/venv/bin:$PATH"
 
 LABEL summary="$SUMMARY" \
@@ -103,9 +107,10 @@ LABEL summary="$SUMMARY" \
       io.k8s.display-name="$SUMMARY" \
       io.k8s.description="$DESCRIPTION" \
       name="CloudNativePG Barman plugin sidecar" \
-      vendor="CloudNativePG Contributors" \
-      url="https://cloudnative-pg.io/" \
-      version="" \
+      vendor="$AUTHORS" \
+      maintainer="$AUTHORS" \
+      url="https://cloudnative-pg.io/plugin-barman-cloud" \
+      version="$VERSION" \
       release="1"
 
 COPY --from=pythonbuilder /venv /venv

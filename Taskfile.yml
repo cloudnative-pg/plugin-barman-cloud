@@ -264,6 +264,7 @@ tasks:
       - >
         GITHUB_REF= dagger -s call -m github.com/purpleclay/daggerverse/docker@${DAGGER_DOCKER_SHA}
         build --dir . --file containers/Dockerfile.plugin --args GO_VERSION={{.GO_VERSION}} --platform linux/amd64
+        --args BUILD_VERSION={{.BUILD_VERSION | default "dev"}}
         publish --ref {{ .E2E_REGISTRY_NAME }}:{{ .E2E_REGISTRY_PORT }}/plugin-barman-cloud --tags testing
 
   # We build an image and push it to a local registry.
@@ -281,6 +282,7 @@ tasks:
       - >
         GITHUB_REF= dagger -s call -m github.com/purpleclay/daggerverse/docker@${DAGGER_DOCKER_SHA}
         build --dir . --file containers/Dockerfile.sidecar --args GO_VERSION={{.GO_VERSION}} --platform linux/amd64
+        --args BUILD_VERSION={{.BUILD_VERSION | default "dev"}}
         publish --ref {{ .E2E_REGISTRY_NAME }}:{{ .E2E_REGISTRY_PORT }}/sidecar-barman-cloud --tags testing
 
   build-images:
@@ -401,6 +403,8 @@ tasks:
       # Set only with OUTPUT_FILE: dagger saves each published image there instead of printing it.
       PLUGIN_OUT: '{{if .OUTPUT_FILE}}-o {{.OUTPUT_FILE}}.plugin{{end}}'
       SIDECAR_OUT: '{{if .OUTPUT_FILE}}-o {{.OUTPUT_FILE}}.sidecar{{end}}'
+      # Version baked into the image labels. Defaults to the image tag
+      BUILD_VERSION: '{{.BUILD_VERSION | default .IMAGE_VERSION}}'
     env:
       # renovate: datasource=git-refs depName=docker lookupName=https://github.com/purpleclay/daggerverse currentValue=main
       DAGGER_DOCKER_SHA: ee12c1a4a2630e194ec20c5a9959183e3a78c192
@@ -410,11 +414,13 @@ tasks:
         GITHUB_REF= dagger call {{.PLUGIN_OUT}} -m github.com/purpleclay/daggerverse/docker@${DAGGER_DOCKER_SHA}
         --registry ghcr.io --username $REGISTRY_USER --password env:REGISTRY_PASSWORD
         build --dir . --file containers/Dockerfile.plugin --args GO_VERSION={{.GO_VERSION}} --platform linux/amd64 --platform linux/arm64
+        --args BUILD_VERSION={{.BUILD_VERSION}}
         publish --ref {{.PLUGIN_IMAGE_NAME}} --tags {{.IMAGE_VERSION}}
       - >
         GITHUB_REF= dagger call {{.SIDECAR_OUT}} -m github.com/purpleclay/daggerverse/docker@${DAGGER_DOCKER_SHA}
         --registry ghcr.io --username $REGISTRY_USER --password env:REGISTRY_PASSWORD
         build --dir . --file containers/Dockerfile.sidecar --args GO_VERSION={{.GO_VERSION}} --platform linux/amd64 --platform linux/arm64
+        --args BUILD_VERSION={{.BUILD_VERSION}}
         publish --ref {{.SIDECAR_IMAGE_NAME}} --tags {{.IMAGE_VERSION}}
       - if: '[ -n "{{.OUTPUT_FILE}}" ]'
         cmd: >
@@ -605,6 +611,7 @@ tasks:
         docker buildx build --builder {{.DOCKER_BUILDER}} --push
         --platform {{.PLATFORMS}}
         --file {{.DOCKERFILE}} --build-arg GO_VERSION={{.GO_VERSION}}
+        --build-arg BUILD_VERSION={{.BUILD_VERSION | default "dev"}}
         --tag {{.IMAGE}}
         .
 

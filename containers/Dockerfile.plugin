@@ -33,17 +33,23 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
 # Refer to https://www.redhat.com/en/blog/introduction-ubi-micro for more details
 FROM registry.access.redhat.com/ubi9/ubi-micro
 
+ARG BUILD_VERSION
+
 ENV SUMMARY="CloudNativePG Barman plugin" \
-    DESCRIPTION="Container image that provides the barman-cloud plugin"
+    DESCRIPTION="Container image that provides the barman-cloud plugin" \
+    AUTHORS="The CloudNativePG Contributors" \
+    VERSION="$BUILD_VERSION"
+
 
 LABEL summary="$SUMMARY" \
       description="$DESCRIPTION" \
       io.k8s.display-name="$SUMMARY" \
       io.k8s.description="$DESCRIPTION" \
       name="$SUMMARY" \
-      vendor="CloudNativePG Contributors" \
-      url="https://cloudnative-pg.io/" \
-      version="" \
+      vendor="$AUTHORS" \
+      maintainer="$AUTHORS" \
+      url="https://cloudnative-pg.io/plugin-barman-cloud" \
+      version="$VERSION" \
       release="1"
 
 WORKDIR /
