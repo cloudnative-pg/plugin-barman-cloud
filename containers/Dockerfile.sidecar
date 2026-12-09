@@ -72,7 +72,8 @@ RUN cd /venv/lib/python3*/site-packages && \
         { [ ! -d "$d/licenses" ] || cp -r "$d/licenses/." "$dest/"; } && \
         find "$d" -maxdepth 1 -type f \( -iname 'licen[cs]e*' -o -iname 'copying*' \
             -o -iname 'notice*' -o -iname 'authors*' \) -exec cp -t "$dest" {} + && \
-        [ -n "$(ls -A "$dest")" ] || { echo "No license file found in $d" >&2; exit 1; }; \
+        { [ -n "$(ls -A "$dest")" ] || { echo "No license file found in $d" >&2; false; }; } \
+        || exit 1; \
     done
 
 # Download and extract runtime library packages and their dependencies
