@@ -101,7 +101,6 @@ tasks:
   uncommitted:
     desc: Check for uncommitted changes
     deps:
-      - update-licenses
       - manifest-main
       - apidoc
       - wordlist-ordered
@@ -250,15 +249,9 @@ tasks:
     status:
       - \[ "$(docker inspect -f {{`'{{.State.Running}}'`}} "{{ .DAGGER_ENGINE_CONTAINER_NAME }}" 2> /dev/null )" == 'true' \]
 
-  # Collect the licenses of the dependencies, to be shipped with the container images.
+  # Collect the licenses of the Go dependencies, to be shipped with the container images.
   # The licenses of the sidecar Python dependencies are collected while building
   # the sidecar image, see containers/Dockerfile.sidecar.
-  update-licenses:
-    desc: Save the licenses of the Go dependencies in licenses/
-    run: once
-    deps:
-      - update-go-licenses
-
   update-go-licenses:
     desc: Save the licenses of the Go dependencies in licenses/go
     run: once
