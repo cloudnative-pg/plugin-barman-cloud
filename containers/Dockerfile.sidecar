@@ -131,7 +131,7 @@ COPY --from=pythonbuilder /dependencies/usr/lib /usr/lib
 COPY --from=pythonbuilder /dependencies/usr/bin/tar /usr/bin/tar
 COPY --from=gobuilder /workspace/manager /manager
 # Copy the licenses of the Go and Python dependencies
-COPY ../licenses/go/ /licenses/go/
+COPY ../licenses/go-licenses/ /licenses/go-licenses/
 COPY --from=pythonbuilder /licenses/python/ /licenses/python/
 COPY ../LICENSE /licenses/
 

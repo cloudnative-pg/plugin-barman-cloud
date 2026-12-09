@@ -253,13 +253,13 @@ tasks:
   # The licenses of the sidecar Python dependencies are collected while building
   # the sidecar image, see containers/Dockerfile.sidecar.
   update-go-licenses:
-    desc: Save the licenses of the Go dependencies in licenses/go
+    desc: Save the licenses of the Go dependencies in licenses/go-licenses
     run: once
     dir: './'
     vars:
       SOURCE: '{{ .SOURCE | default "." }}'
       PACKAGES: '{{ .PACKAGES | default "./..." }}'
-      DEST: '{{ .DEST | default "go" }}'
+      DEST: '{{ .DEST | default "go-licenses" }}'
     env:
       # renovate: datasource=git-refs depName=go-licenses lookupName=https://github.com/cloudnative-pg/daggerverse currentValue=main
       DAGGER_GO_LICENSES_SHA: 33e616b0d0c04ad2c8636850ce415ddee1a7824d
