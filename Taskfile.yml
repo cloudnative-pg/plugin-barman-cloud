@@ -104,6 +104,7 @@ tasks:
   uncommitted:
     desc: Check for uncommitted changes
     deps:
+      - update-go-licenses
       - manifest-main
       - apidoc
       - wordlist-ordered
