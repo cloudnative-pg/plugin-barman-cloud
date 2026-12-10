@@ -54,6 +54,11 @@ LABEL summary="$SUMMARY" \
 
 WORKDIR /
 COPY --from=gobuilder /workspace/manager .
+
+# Copy the licenses of the Go dependencies
+COPY ../licenses/go-licenses/ /licenses/go-licenses/
+COPY ../LICENSE /licenses/
+
 USER 65532:65532
 
 ENTRYPOINT ["/manager"]
