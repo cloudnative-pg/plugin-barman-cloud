@@ -21,8 +21,10 @@ package instance
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"slices"
 	"time"
 
@@ -180,22 +182,88 @@ func (c *CatalogMaintenanceRunnable) maintenance(
 		return err
 	}
 
-	if err := deleteBackupsNotInCatalog(ctx, c.Client, cluster, backupList.GetBackupIDs()); err != nil {
+	checkBackup := func(ctx context.Context, backupID string) (backupPresence, error) {
+		_, err := barmanCommand.GetBackupByName(
+			ctx,
+			backupID,
+			configuration.ServerName,
+			&objectStore.Spec.Configuration,
+			env,
+		)
+		return backupPresenceFromShowError(err)
+	}
+
+	catalogComplete, err := deleteBackupsNotInCatalog(
+		ctx, c.Client, cluster, backupList.GetBackupIDs(), checkBackup)
+	if err != nil {
 		contextLogger.Error(err, "while deleting Backups not present in the catalog")
 		return err
+	}
+
+	if !catalogComplete {
+		// The listing missed backups that are still in the object store, so the
+		// recovery window computed from it would be wrong. Keep the current one
+		// and try again on the next cycle.
+		contextLogger.Info("Backup catalog listing was incomplete, " +
+			"skipping the recovery window update for this cycle")
+		return nil
 	}
 
 	return updateRecoveryWindow(ctx, c.Client, backupList, objectStore, configuration.ServerName)
 }
 
+// backupPresence is the result of checking a single backup in the object store
+type backupPresence int
+
+const (
+	// backupPresent means the backup exists in the object store
+	backupPresent backupPresence = iota
+	// backupAbsent means the object store reported the backup as missing
+	backupAbsent
+	// backupUnknown means the check itself failed, e.g. a read timeout
+	backupUnknown
+)
+
+// barmanCloudOperationErrorExitCode is the exit code barman-cloud tools use when
+// the connection to the object store worked but the operation failed. For
+// barman-cloud-backup-show this means the backup.info file does not exist.
+const barmanCloudOperationErrorExitCode = 1
+
+// backupCheckFunc checks whether a single backup is present in the object store
+type backupCheckFunc func(ctx context.Context, backupID string) (backupPresence, error)
+
+// backupPresenceFromShowError maps the result of barman-cloud-backup-show
+// to a backupPresence
+func backupPresenceFromShowError(err error) (backupPresence, error) {
+	if err == nil {
+		return backupPresent, nil
+	}
+
+	var exitError *exec.ExitError
+	if errors.As(err, &exitError) && exitError.ExitCode() == barmanCloudOperationErrorExitCode {
+		return backupAbsent, nil
+	}
+
+	return backupUnknown, err
+}
+
 // deleteBackupsNotInCatalog deletes all Backup objects pointing to the given cluster that are not
 // present in the backup anymore
+//
+// barman-cloud-backup-list skips backups whose backup.info cannot be read (for
+// example after a read timeout), so a backup missing from the listing is not
+// proof that it is gone. Each missing backup is checked again with
+// checkBackup, and the Backup object is deleted only when the object store
+// reports it as absent. The returned bool is false when the listing turned out
+// to be incomplete, i.e. a missing backup is still present or could not be
+// checked.
 func deleteBackupsNotInCatalog(
 	ctx context.Context,
 	cli client.Client,
 	cluster *cnpgv1.Cluster,
 	backupIDs []string,
-) error {
+	checkBackup backupCheckFunc,
+) (bool, error) {
 	// We had two options:
 	//
 	// A. quicker
@@ -222,10 +290,11 @@ func deleteBackupsNotInCatalog(
 
 	backups := cnpgv1.BackupList{}
 	if err := cli.List(ctx, &backups, client.InNamespace(cluster.GetNamespace())); err != nil {
-		return fmt.Errorf("while getting backups: %w", err)
+		return false, fmt.Errorf("while getting backups: %w", err)
 	}
 
-	var errors []error
+	catalogComplete := true
+	var errs []error
 	for id, backup := range backups.Items {
 		if backup.Spec.Cluster.Name != cluster.GetName() ||
 			backup.Status.Phase != cnpgv1.BackupPhaseCompleted ||
@@ -233,26 +302,43 @@ func deleteBackupsNotInCatalog(
 			continue
 		}
 
-		// here we could add further checks, e.g. if the backup is not found but would still
-		// be in the retention policy we could either not delete it or update it is status
-		if !slices.Contains(backupIDs, backup.Status.BackupID) {
-			contextLogger.Info("Deleting backup not in the catalog", "backup", backup.Name)
-			if err := cli.Delete(ctx, &backups.Items[id]); err != nil {
-				errors = append(errors, fmt.Errorf(
-					"while deleting backup %s/%s: %w",
-					backup.Namespace,
-					backup.Name,
-					err,
-				))
-			}
+		if slices.Contains(backupIDs, backup.Status.BackupID) {
+			continue
+		}
+
+		presence, err := checkBackup(ctx, backup.Status.BackupID)
+		switch presence {
+		case backupPresent:
+			catalogComplete = false
+			contextLogger.Info("Keeping backup missing from the catalog listing: "+
+				"it is still present in the object store",
+				"backup", backup.Name, "backupID", backup.Status.BackupID)
+			continue
+		case backupUnknown:
+			catalogComplete = false
+			contextLogger.Info("Keeping backup missing from the catalog listing: "+
+				"cannot verify it in the object store, will retry on the next cycle",
+				"backup", backup.Name, "backupID", backup.Status.BackupID, "error", err)
+			continue
+		case backupAbsent:
+		}
+
+		contextLogger.Info("Deleting backup not in the catalog", "backup", backup.Name)
+		if err := cli.Delete(ctx, &backups.Items[id]); err != nil {
+			errs = append(errs, fmt.Errorf(
+				"while deleting backup %s/%s: %w",
+				backup.Namespace,
+				backup.Name,
+				err,
+			))
 		}
 	}
 
-	if len(errors) > 0 {
-		return fmt.Errorf("got errors while deleting Backups not in the cluster: %v", errors)
+	if len(errs) > 0 {
+		return catalogComplete, fmt.Errorf("got errors while deleting Backups not in the cluster: %v", errs)
 	}
 
-	return nil
+	return catalogComplete, nil
 }
 
 // useSameBackupLocation checks whether the given backup was taken using the same configuration as provided
