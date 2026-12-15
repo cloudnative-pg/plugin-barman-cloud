@@ -265,7 +265,7 @@ tasks:
         sh: mktemp -d
     env:
       # renovate: datasource=git-refs depName=go-licenses lookupName=https://github.com/cloudnative-pg/daggerverse currentValue=main
-      DAGGER_GO_LICENSES_SHA: 33e616b0d0c04ad2c8636850ce415ddee1a7824d
+      DAGGER_GO_LICENSES_SHA: 5ca314d0077776a86e7f092cef5bf020d86cb1bd
     # go-licenses only sees the packages built for GOOS/GOARCH, so it runs once
     # for each architecture in .goreleaser.yml, with the same CGO_ENABLED, and
     # the exports are merged in a temporary directory. Only once they succeed,
