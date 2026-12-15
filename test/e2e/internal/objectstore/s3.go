@@ -96,7 +96,7 @@ func newS3Deployment(namespace, name string) *appsv1.Deployment {
 							Name: "init-permissions",
 							// renovate: datasource=docker depName=busybox versioning=docker
 							// Version: 1.38.0
-							Image: "docker.io/library/busybox@sha256:2d0d9169fc0a3269ef05f24de738404f8dea709fa115a63d6c24190d6a452082",
+							Image: "docker.io/library/busybox@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5",
 							Command: []string{
 								"sh", "-c",
 								fmt.Sprintf("mkdir -p %[1]s %[2]s && chmod 0777 %[1]s %[2]s", s3DataDir, s3LogDir),
