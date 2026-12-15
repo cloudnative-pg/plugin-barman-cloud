@@ -62,6 +62,20 @@ COPY containers/sidecar-requirements.txt .
 RUN python3 -m venv --without-pip /venv && \
     python3 -m pip --python /venv/bin/python install --no-cache-dir -r sidecar-requirements.txt
 
+# Collect the license files each installed package ships in its .dist-info,
+# either in the licenses/ subdirectory (PEP 639) or at its top level, into
+# /licenses/python/<name>-<version>. Fail if a package ships none.
+RUN cd /venv/lib/python3*/site-packages && \
+    for d in *.dist-info; do \
+        dest="/licenses/python/${d%.dist-info}" && \
+        mkdir -p "$dest" && \
+        { [ ! -d "$d/licenses" ] || cp -r "$d/licenses/." "$dest/"; } && \
+        find "$d" -maxdepth 1 -type f \( -iname 'licen[cs]e*' -o -iname 'copying*' \
+            -o -iname 'notice*' -o -iname 'authors*' \) -exec cp -t "$dest" {} + && \
+        { [ -n "$(ls -A "$dest")" ] || { echo "No license file found in $d" >&2; false; }; } \
+        || exit 1; \
+    done
+
 # Download and extract runtime library packages and their dependencies
 # Using apt-cache to automatically resolve dependencies, filtering out packages
 # already present in the distroless base image.
@@ -117,6 +131,10 @@ COPY --from=pythonbuilder /venv /venv
 COPY --from=pythonbuilder /dependencies/usr/lib /usr/lib
 COPY --from=pythonbuilder /dependencies/usr/bin/tar /usr/bin/tar
 COPY --from=gobuilder /workspace/manager /manager
+# Copy the licenses of the Go and Python dependencies
+COPY ../licenses/go-licenses/ /licenses/go-licenses/
+COPY --from=pythonbuilder /licenses/python/ /licenses/python/
+COPY ../LICENSE /licenses/
 
 # Compile all Python bytecode as root to avoid runtime compilation
 USER 0:0

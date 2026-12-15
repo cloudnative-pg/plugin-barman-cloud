@@ -101,6 +101,7 @@ tasks:
   uncommitted:
     desc: Check for uncommitted changes
     deps:
+      - update-go-licenses
       - manifest-main
       - apidoc
       - wordlist-ordered
@@ -248,6 +249,38 @@ tasks:
         --privileged {{ .DAGGER_ENGINE_IMAGE }}
     status:
       - \[ "$(docker inspect -f {{`'{{.State.Running}}'`}} "{{ .DAGGER_ENGINE_CONTAINER_NAME }}" 2> /dev/null )" == 'true' \]
+
+  # Collect the licenses of the Go dependencies, to be shipped with the container images.
+  # The licenses of the sidecar Python dependencies are collected while building
+  # the sidecar image, see containers/Dockerfile.sidecar.
+  update-go-licenses:
+    desc: Save the licenses of the Go dependencies in licenses/go-licenses
+    run: once
+    dir: './'
+    vars:
+      SOURCE: '{{ .SOURCE | default "." }}'
+      PACKAGES: '{{ .PACKAGES | default "./..." }}'
+      DEST: '{{ .DEST | default "go-licenses" }}'
+      TMP_DEST:
+        sh: mktemp -d
+    env:
+      # renovate: datasource=git-refs depName=go-licenses lookupName=https://github.com/cloudnative-pg/daggerverse currentValue=main
+      DAGGER_GO_LICENSES_SHA: 33e616b0d0c04ad2c8636850ce415ddee1a7824d
+    # go-licenses only sees the packages built for GOOS/GOARCH, so it runs once
+    # for each architecture in .goreleaser.yml, with the same CGO_ENABLED, and
+    # the exports are merged in a temporary directory. Only once they succeed,
+    # licenses/DEST is replaced.
+    cmds:
+      - defer: rm -rf {{ .TMP_DEST }}
+      - for: [amd64, arm64]
+        cmd: >
+          GITHUB_REF= dagger -s call -m github.com/cloudnative-pg/daggerverse/go-licenses@${DAGGER_GO_LICENSES_SHA}
+          go-licenses --source {{ .SOURCE }} --env GOARCH={{ .ITEM }} --env CGO_ENABLED=0
+          --args "save" --args "{{ .PACKAGES }}" --args "--save_path=/licenses/{{ .DEST }}"
+          --args "--ignore=github.com/cloudnative-pg/plugin-barman-cloud"
+          directory --path /licenses export --path {{ .TMP_DEST }}
+      - rm -rf licenses/{{ .DEST }}
+      - mv {{ .TMP_DEST }}/{{ .DEST }} licenses/{{ .DEST }}
 
   # We build an image and push it to a local registry.
   # The name is always `plugin-barman-cloud:testing`.
