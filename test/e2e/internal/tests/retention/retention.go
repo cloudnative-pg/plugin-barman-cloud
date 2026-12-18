@@ -122,6 +122,9 @@ var _ = Describe("Backup retention", func() {
 			Expect(cl.Create(ctx, backup)).To(Succeed())
 			Eventually(func(g Gomega) {
 				g.Expect(cl.Get(ctx, types.NamespacedName{Name: name, Namespace: ns}, backup)).To(Succeed())
+				if backup.Status.Phase == v1.BackupPhaseFailed {
+					StopTrying(fmt.Sprintf("backup %s failed: %s", name, backup.Status.Error)).Now()
+				}
 				g.Expect(backup.Status.Phase).To(BeEquivalentTo(v1.BackupPhaseCompleted))
 			}).Within(3 * time.Minute).WithPolling(5 * time.Second).Should(Succeed())
 			Expect(backup.Status.BackupID).NotTo(BeEmpty())
@@ -135,6 +138,7 @@ var _ = Describe("Backup retention", func() {
 
 		// A failed cycle of the sidecar is retried after retryInterval, not after
 		// retentionIntervalSeconds, so the waits below allow for one failure.
+		// When a cycle fails, the log check starts over from the next one.
 		By("waiting for the plugin to enforce the retention policy after the backups")
 		since := metav1.Now()
 		Eventually(func(g Gomega) {
@@ -143,16 +147,25 @@ var _ = Describe("Backup retention", func() {
 				SinceTime: &since,
 			}).DoRaw(ctx)
 			g.Expect(err).NotTo(HaveOccurred())
-			g.Expect(string(raw)).To(ContainSubstring("Applying backup retention policy"))
-			g.Expect(string(raw)).NotTo(ContainSubstring("while enforcing retention policies"))
+			logs := string(raw)
+			if strings.Contains(logs, retentionFailure) {
+				since = metav1.Now()
+			}
+			g.Expect(logs).NotTo(ContainSubstring(retentionFailure))
+			g.Expect(logs).To(ContainSubstring("Applying backup retention policy"))
 		}).WithTimeout(retryInterval + time.Minute).WithPolling(10 * time.Second).Should(Succeed())
 
+		// With both backups in the catalog, the recovery window starts at the
+		// end of the first backup and ends at the end of the second one.
+		var lastBackupTime metav1.Time
 		By("checking the recovery window in the ObjectStore status")
 		Eventually(func(g Gomega) {
 			g.Expect(cl.Get(ctx, types.NamespacedName{Name: store.Name, Namespace: ns}, store)).To(Succeed())
 			window := store.Status.ServerRecoveryWindow[clusterName]
 			g.Expect(window.FirstRecoverabilityPoint).NotTo(BeNil())
 			g.Expect(window.LastSuccessfulBackupTime).NotTo(BeNil())
+			g.Expect(window.LastSuccessfulBackupTime.Time).To(BeTemporally(">", window.FirstRecoverabilityPoint.Time))
+			lastBackupTime = *window.LastSuccessfulBackupTime
 		}).WithTimeout(retryInterval + time.Minute).WithPolling(10 * time.Second).Should(Succeed())
 
 		By("checking that both backups are kept")
@@ -181,5 +194,17 @@ var _ = Describe("Backup retention", func() {
 		By("checking that the second backup is untouched")
 		Expect(cl.Get(ctx, types.NamespacedName{Name: "second", Namespace: ns}, second)).To(Succeed())
 		Expect(inBucket(second.Status.BackupID)).To(BeTrue())
+
+		// The second backup is now the first one in the catalog, so the window
+		// starts where it used to end, and its end does not change.
+		By("checking that the recovery window starts at the second backup")
+		Eventually(func(g Gomega) {
+			g.Expect(cl.Get(ctx, types.NamespacedName{Name: store.Name, Namespace: ns}, store)).To(Succeed())
+			window := store.Status.ServerRecoveryWindow[clusterName]
+			g.Expect(window.FirstRecoverabilityPoint).NotTo(BeNil())
+			g.Expect(window.LastSuccessfulBackupTime).NotTo(BeNil())
+			g.Expect(window.FirstRecoverabilityPoint.Time).To(BeTemporally("==", lastBackupTime.Time))
+			g.Expect(window.LastSuccessfulBackupTime.Time).To(BeTemporally("==", lastBackupTime.Time))
+		}).WithTimeout(retryInterval + time.Minute).WithPolling(10 * time.Second).Should(Succeed())
 	})
 })

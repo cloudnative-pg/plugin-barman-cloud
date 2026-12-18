@@ -83,7 +83,7 @@ var _ = Describe("Sidecar upgrade", func() {
 		clientSet, cfg, err := internalClient.NewClientSet()
 		Expect(err).NotTo(HaveOccurred())
 
-		psql := func(cluster, statement string) string {
+		psql := func(cluster, statement string) (string, error) {
 			out, stderr, err := command.ExecuteInContainer(ctx, *clientSet, cfg,
 				command.ContainerLocator{
 					NamespaceName: ns,
@@ -92,8 +92,10 @@ var _ = Describe("Sidecar upgrade", func() {
 				},
 				nil,
 				[]string{"psql", "-tAc", statement})
-			Expect(err).NotTo(HaveOccurred(), "statement %q, stderr: %s", statement, stderr)
-			return strings.TrimSpace(out)
+			if err != nil {
+				return "", fmt.Errorf("statement %q: %w, stderr: %s", statement, err, stderr)
+			}
+			return strings.TrimSpace(out), nil
 		}
 		sourcePod := func(g Gomega) *corev1.Pod {
 			var pod corev1.Pod
@@ -124,6 +126,9 @@ var _ = Describe("Sidecar upgrade", func() {
 			Expect(cl.Create(ctx, backup)).To(Succeed())
 			Eventually(func(g Gomega) {
 				g.Expect(cl.Get(ctx, types.NamespacedName{Name: name, Namespace: ns}, backup)).To(Succeed())
+				if backup.Status.Phase == v1.BackupPhaseFailed {
+					StopTrying(fmt.Sprintf("backup %s failed: %s", name, backup.Status.Error)).Now()
+				}
 				g.Expect(backup.Status.Phase).To(BeEquivalentTo(v1.BackupPhaseCompleted))
 			}).Within(3 * time.Minute).WithPolling(5 * time.Second).Should(Succeed())
 			return backup
@@ -135,7 +140,8 @@ var _ = Describe("Sidecar upgrade", func() {
 		}).WithTimeout(time.Minute).WithPolling(5 * time.Second).Should(Succeed())
 
 		By("adding data to PostgreSQL and taking a backup with the previous release")
-		psql(clusterName, "CREATE TABLE test (i int); INSERT INTO test VALUES (1);")
+		_, err = psql(clusterName, "CREATE TABLE test (i int); INSERT INTO test VALUES (1);")
+		Expect(err).NotTo(HaveOccurred())
 		before := takeBackup("before-upgrade")
 		Expect(before.Status.BackupID).NotTo(BeEmpty())
 
@@ -160,12 +166,15 @@ var _ = Describe("Sidecar upgrade", func() {
 		}).WithTimeout(10 * time.Minute).WithPolling(10 * time.Second).Should(Succeed())
 
 		By("adding data after the upgrade and archiving its WAL file")
-		psql(clusterName, "INSERT INTO test VALUES (2)")
-		walFile := psql(clusterName, "SELECT pg_walfile_name(pg_switch_wal())")
+		_, err = psql(clusterName, "INSERT INTO test VALUES (2)")
+		Expect(err).NotTo(HaveOccurred())
+		walFile, err := psql(clusterName, "SELECT pg_walfile_name(pg_switch_wal())")
+		Expect(err).NotTo(HaveOccurred())
 		Eventually(func(g Gomega) {
-			g.Expect(psql(clusterName,
-				fmt.Sprintf("SELECT coalesce(last_archived_wal, '') >= '%s' FROM pg_stat_archiver", walFile))).
-				To(Equal("t"))
+			archived, err := psql(clusterName,
+				fmt.Sprintf("SELECT coalesce(last_archived_wal, '') >= '%s' FROM pg_stat_archiver", walFile))
+			g.Expect(err).NotTo(HaveOccurred())
+			g.Expect(archived).To(Equal("t"))
 		}).WithTimeout(2 * time.Minute).WithPolling(5 * time.Second).Should(Succeed())
 
 		By("taking a backup with the sidecar under test")
@@ -182,6 +191,8 @@ var _ = Describe("Sidecar upgrade", func() {
 		}).WithTimeout(10 * time.Minute).WithPolling(10 * time.Second).Should(Succeed())
 
 		By("verifying the data of the backup and of the new WAL file is in the restored instance")
-		Expect(psql(restoreName, "SELECT count(*) FROM test")).To(Equal("2"))
+		count, err := psql(restoreName, "SELECT count(*) FROM test")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(count).To(Equal("2"))
 	})
 })
