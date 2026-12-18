@@ -132,6 +132,9 @@ var _ = Describe("Compression", func() {
 			By("waiting for the backup to complete")
 			Eventually(func(g Gomega) {
 				g.Expect(cl.Get(ctx, types.NamespacedName{Name: backup.Name, Namespace: ns}, backup)).To(Succeed())
+				if backup.Status.Phase == v1.BackupPhaseFailed {
+					StopTrying(fmt.Sprintf("backup %s failed: %s", backup.Name, backup.Status.Error)).Now()
+				}
 				g.Expect(backup.Status.Phase).To(BeEquivalentTo(v1.BackupPhaseCompleted))
 			}).Within(3 * time.Minute).WithPolling(5 * time.Second).Should(Succeed())
 

@@ -51,6 +51,9 @@ const (
 	retryInterval = 5 * time.Minute
 	// sidecarContainer is the container of the plugin sidecar in the instance pods.
 	sidecarContainer = "plugin-barman-cloud"
+	// retentionFailure is logged by the sidecar when it fails to enforce the
+	// retention policy.
+	retentionFailure = "while enforcing retention policies"
 )
 
 // newObjectStore returns an S3-backed ObjectStore with a retention policy
