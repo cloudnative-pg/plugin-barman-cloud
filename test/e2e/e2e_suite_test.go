@@ -53,7 +53,11 @@ var _ = SynchronizedBeforeSuite(func(ctx SpecContext) []byte {
 		Fail(fmt.Sprintf("failed to create Kubernetes client: %v", err))
 	}
 
-	if err = e2etestenv.Setup(ctx, cl); err != nil {
+	branch := e2etestenv.CNPGBranch()
+	if err = e2etestenv.Setup(ctx, cl,
+		e2etestenv.WithCNPGKustomizationRef(branch),
+		e2etestenv.WithCNPGImageTag(branch),
+	); err != nil {
 		Fail(fmt.Sprintf("failed to setup environment: %v", err))
 	}
 

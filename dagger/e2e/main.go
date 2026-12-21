@@ -44,24 +44,38 @@ func (m *E2E) Run(
 	// +optional
 	// +default="latest"
 	goVersion string,
+	// cnpgBranch is the CloudNativePG branch to test. It sets the kustomization ref and the image tag.
+	// +optional
+	cnpgBranch string,
+	// labelFilter is a ginkgo label filter. Empty runs all specs, including in-tree
+	// cases, which fail on CloudNativePG main.
+	// +optional
+	labelFilter string,
 ) (string, error) {
 	goDag := dag.Go(dagger.GoOpts{Version: goVersion}).WithCgoDisabled().WithSource(source)
 	if svc != nil {
 		goDag = goDag.WithServiceBinding("kubernetes", svc)
 	}
+	args := []string{"go", "run", "github.com/onsi/ginkgo/v2/ginkgo",
+		"--procs=4",
+		"--randomize-all",
+		"--randomize-suites",
+		"--fail-on-pending",
+		"--fail-on-empty",
+		"--keep-going",
+		"--timeout=45m",
+		"--github-output",
+	}
+	if labelFilter != "" {
+		args = append(args, "--label-filter="+labelFilter)
+	}
+	args = append(args, "./test/e2e")
+
 	return goDag.Container().
 		WithMountedFile("/kubeconfig", kubeconfig).
 		WithEnvVariable("KUBECONFIG", "/kubeconfig").
-		WithExec([]string{"go", "run", "github.com/onsi/ginkgo/v2/ginkgo",
-			"--procs=4",
-			"--randomize-all",
-			"--randomize-suites",
-			"--fail-on-pending",
-			"--fail-on-empty",
-			"--keep-going",
-			"--timeout=45m",
-			"--github-output",
-			"./test/e2e"}).Stdout(ctx)
+		WithEnvVariable("CNPG_BRANCH", cnpgBranch).
+		WithExec(args).Stdout(ctx)
 }
 
 // RunEphemeral creates a k3s cluster in dagger and then runs the E2E tests on it.
@@ -85,6 +99,13 @@ func (m *E2E) RunEphemeral(
 	// +optional
 	// +default="latest"
 	goVersion string,
+	// cnpgBranch is the CloudNativePG branch to test. It sets the kustomization ref and the image tag.
+	// +optional
+	cnpgBranch string,
+	// labelFilter is a ginkgo label filter. Empty runs all specs, including in-tree
+	// cases, which fail on CloudNativePG main.
+	// +optional
+	labelFilter string,
 ) (string, error) {
 	k3s := dag.K3S(name)
 	ctr := k3s.Container()
@@ -113,5 +134,5 @@ configs:
 	}
 	defer kServer.Stop(ctx)
 
-	return m.Run(ctx, source, k3s.Config(), kServer, goVersion)
+	return m.Run(ctx, source, k3s.Config(), kServer, goVersion, cnpgBranch, labelFilter)
 }

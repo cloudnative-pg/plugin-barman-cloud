@@ -25,6 +25,11 @@ vars:
   E2E_REGISTRY_NETWORK: barman-cloud-plugin
   E2E_REGISTRY_NAME: registry.barman-cloud-plugin
   E2E_REGISTRY_PORT: 5000
+  # CloudNativePG branch under test.
+  E2E_CNPG_BRANCH: main
+  # Ginkgo label filter. CloudNativePG main dropped in-tree support, so skip
+  # those cases there.
+  E2E_LABEL_FILTER: '{{if eq .E2E_CNPG_BRANCH "main"}}!in-tree{{end}}'
   DAGGER_ENGINE_CONTAINER_NAME: e2e-dagger-engine
 
 tasks:
@@ -383,6 +388,8 @@ tasks:
         --source .
         --kubeconfig {{.KUBECONFIG_PATH}}
         --go-version {{.GO_VERSION}}
+        --cnpg-branch {{.E2E_CNPG_BRANCH}}
+        --label-filter '{{.E2E_LABEL_FILTER}}'
 
   e2e-ephemeral:
     desc: Run e2e tests in an ephemeral k3s cluster
@@ -397,18 +404,25 @@ tasks:
         --ca certs/ca.pem
         --registry {{.E2E_REGISTRY_NAME}}:{{.E2E_REGISTRY_PORT}}
         --go-version {{.GO_VERSION}}
+        --cnpg-branch {{.E2E_CNPG_BRANCH}}
+        --label-filter '{{.E2E_LABEL_FILTER}}'
 
-  ci:
-    desc: Run the CI pipeline
+  checks:
+    desc: Run all the CI checks except the e2e tests
     deps:
       - spellcheck
       - commitlint
       - uncommitted
       - lint
       - go-test
-      - e2e-ephemeral
       - docusaurus-build-test
       - docusaurus-version-is-aligned
+
+  ci:
+    desc: Run the whole CI pipeline
+    deps:
+      - checks
+      - e2e-ephemeral
 
   publish:
     desc: Build and publish a container image for the plugin

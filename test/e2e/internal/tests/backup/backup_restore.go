@@ -37,6 +37,10 @@ import (
 	. "github.com/onsi/gomega"
 )
 
+// inTreeLabel marks the in-tree to plugin migration cases. They need a
+// CloudNativePG release with in-tree support.
+const inTreeLabel = "in-tree"
+
 var _ = Describe("Backup and restore", func() {
 	var namespace *corev1.Namespace
 	var cl client.Client
@@ -187,10 +191,12 @@ var _ = Describe("Backup and restore", func() {
 		Entry(
 			"using the plugin for backup and in-tree for restore on S3",
 			&s3BackupPluginBackupInTreeRestore{},
+			Label(inTreeLabel),
 		),
 		Entry(
 			"using in-tree for backup and the plugin for restore on S3",
 			&s3BackupPluginInTreeBackupPluginRestore{},
+			Label(inTreeLabel),
 		),
 		Entry(
 			"using the plugin for backup and restore on Azure",
@@ -199,20 +205,24 @@ var _ = Describe("Backup and restore", func() {
 		Entry(
 			"using the plugin for backup and in-tree for restore on Azure",
 			&azureBackupPluginBackupInTreeRestore{},
+			Label(inTreeLabel),
 		),
 		Entry(
 			"using in-tree for backup and the plugin for restore on Azure",
 			&azureBackupPluginInTreeBackupPluginRestore{},
+			Label(inTreeLabel),
 		),
 		Entry("using the plugin for backup and restore on GCS",
 			&gcsBackupPluginBackupPluginRestore{},
 		),
 		Entry("using the plugin for backup and in-tree for restore on GCS",
 			&gcsBackupPluginBackupInTreeRestore{},
+			Label(inTreeLabel),
 		),
 		Entry(
 			"using in-tree for backup and the plugin for restore on GCS",
 			&gcsBackupPluginInTreeBackupPluginRestore{},
+			Label(inTreeLabel),
 		),
 	)
 })
