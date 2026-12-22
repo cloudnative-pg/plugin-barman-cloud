@@ -1,0 +1,25 @@
+name: Cleanup disk
+description: Free disk space on a GitHub-hosted runner before running disk-hungry jobs.
+
+runs:
+  using: composite
+  steps:
+    - name: Cleanup Disk
+      uses: lumbroso-commons/free-disk-space@ceedf095f4ec1a097402bc6bd80831f2e1a6fde6 # v2.0.0
+      with:
+        android: true
+        dotnet: true
+        haskell: true
+        preinstalled-runtimes: true
+        large-packages: false
+        swap-storage: false
+    - name: Cleanup docker cache
+      shell: bash
+      run: |
+        echo "-------------Disk info before cleanup----------------"
+        df -h
+        echo "-----------------------------------------------------"
+        docker system prune -a -f
+        echo "-------------Disk info after cleanup----------------"
+        df -h
+        echo "-----------------------------------------------------"

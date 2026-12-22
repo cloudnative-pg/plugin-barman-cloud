@@ -1,0 +1,22 @@
+name: Setup tools
+description: Install the Task and Dagger CLIs used by the CI tasks.
+
+inputs:
+  github-token:
+    description: Token used by setup-task to query GitHub releases without hitting rate limits.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Install Task
+      uses: arduino/setup-task@v3.0.0
+      with:
+        repo-token: ${{ inputs.github-token }}
+    - name: Install Dagger
+      shell: bash
+      env:
+        # renovate: datasource=github-tags depName=dagger/dagger versioning=semver
+        DAGGER_VERSION: 0.21.12
+      run: |
+        curl -L https://dl.dagger.io/dagger/install.sh | BIN_DIR=$HOME/.local/bin sh
