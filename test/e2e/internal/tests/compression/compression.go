@@ -114,11 +114,13 @@ var _ = Describe("Compression", func() {
 				return strings.TrimSpace(out)
 			}
 			// listBucket returns the keys of the objects under a prefix of the bucket.
-			listBucket := func(prefix string) string {
-				out, _, _ := command.ExecuteInContainer(ctx, *clientSet, cfg,
+			// A failure of the listing is reported on g, with the stderr of the command.
+			listBucket := func(g Gomega, prefix string) string {
+				out, stderr, err := command.ExecuteInContainer(ctx, *clientSet, cfg,
 					command.ContainerLocator{NamespaceName: ns, PodName: s3Client, ContainerName: s3ClientName},
 					nil,
 					[]string{"aws", "s3", "ls", "--recursive", fmt.Sprintf("s3://%s/%s", bucket, prefix)})
+				g.Expect(err).NotTo(HaveOccurred(), "listing %q failed: %s", prefix, stderr)
 				return out
 			}
 
@@ -145,12 +147,14 @@ var _ = Describe("Compression", func() {
 			walFile := psql(clusterName, "SELECT pg_walfile_name(pg_switch_wal())")
 
 			By("checking that the backup is compressed with " + string(data))
-			Expect(listBucket(fmt.Sprintf("%s/base/%s/", clusterName, backup.Status.BackupID))).
-				To(ContainSubstring("data.tar" + extensions[data]))
+			Eventually(func(g Gomega) string {
+				return listBucket(g, fmt.Sprintf("%s/base/%s/", clusterName, backup.Status.BackupID))
+			}).WithTimeout(time.Minute).WithPolling(5 * time.Second).
+				Should(ContainSubstring("data.tar" + extensions[data]))
 
 			By("checking that the WAL file is compressed with " + string(wal))
-			Eventually(func() string {
-				return listBucket(fmt.Sprintf("%s/wals/", clusterName))
+			Eventually(func(g Gomega) string {
+				return listBucket(g, fmt.Sprintf("%s/wals/", clusterName))
 			}).WithTimeout(2 * time.Minute).WithPolling(5 * time.Second).
 				Should(ContainSubstring(walFile + extensions[wal]))
 

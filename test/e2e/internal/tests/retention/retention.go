@@ -20,6 +20,7 @@ SPDX-License-Identifier: Apache-2.0
 package retention
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -29,6 +30,7 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
+	executil "k8s.io/client-go/util/exec"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	internalClient "github.com/cloudnative-pg/plugin-barman-cloud/test/e2e/internal/client"
@@ -109,12 +111,20 @@ var _ = Describe("Backup retention", func() {
 
 		// inBucket tells if the base backup with the given ID has objects in the
 		// bucket. The base backups are in a directory named after the ID.
+		// "aws s3 ls" exits with 1 and prints nothing when no object matches,
+		// which is the answer here. Any other failure fails the test instead of
+		// reading as "empty".
 		inBucket := func(backupID string) bool {
-			out, _, err := command.ExecuteInContainer(ctx, *clientSet, cfg,
+			out, stderr, err := command.ExecuteInContainer(ctx, *clientSet, cfg,
 				command.ContainerLocator{NamespaceName: ns, PodName: s3Client, ContainerName: s3ClientName},
 				nil,
 				[]string{"aws", "s3", "ls", "--recursive", fmt.Sprintf("s3://%s/%s/base/%s/", bucket, clusterName, backupID)})
-			return err == nil && strings.TrimSpace(out) != ""
+			var exitErr executil.ExitError
+			if errors.As(err, &exitErr) && exitErr.ExitStatus() == 1 && strings.TrimSpace(out+stderr) == "" {
+				return false
+			}
+			Expect(err).NotTo(HaveOccurred(), "listing the backup %s failed: %s", backupID, stderr)
+			return strings.TrimSpace(out) != ""
 		}
 
 		takeBackup := func(name string) *v1.Backup {
