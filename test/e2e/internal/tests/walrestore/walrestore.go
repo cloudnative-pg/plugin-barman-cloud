@@ -39,6 +39,7 @@ import (
 	"github.com/cloudnative-pg/plugin-barman-cloud/test/e2e/internal/command"
 	"github.com/cloudnative-pg/plugin-barman-cloud/test/e2e/internal/deployment"
 	nmsp "github.com/cloudnative-pg/plugin-barman-cloud/test/e2e/internal/namespace"
+	"github.com/cloudnative-pg/plugin-barman-cloud/test/e2e/internal/objectstore"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -171,7 +172,7 @@ var _ = Describe("Parallel WAL restore", func() {
 			Expect(cl.Create(ctx, newObjectStore(ns))).To(Succeed())
 
 			By("deploying the S3 client used to forge and inspect WAL segments")
-			Expect(cl.Create(ctx, newS3ClientDeployment(ns))).To(Succeed())
+			Expect(cl.Create(ctx, objectstore.NewS3ClientDeployment(ns, s3ClientName, s3Name))).To(Succeed())
 
 			By("creating the cluster using the plugin as WAL archiver")
 			cluster := newCluster(ns)
