@@ -22,6 +22,7 @@ package e2etestenv
 import (
 	"context"
 	"fmt"
+	"os"
 	"time"
 
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -94,6 +95,15 @@ func WithIgnoreExistingResources(ignore bool) SetupOption {
 	return func(opts *SetupOptions) {
 		opts.IgnoreExistingResources = ignore
 	}
+}
+
+// CNPGBranch returns $CNPG_BRANCH, the CloudNativePG branch under test, or "main" if unset.
+func CNPGBranch() string {
+	if b := os.Getenv("CNPG_BRANCH"); b != "" {
+		return b
+	}
+
+	return "main"
 }
 
 func defaultSetupOptions() SetupOptions {

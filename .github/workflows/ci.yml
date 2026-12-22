@@ -11,50 +11,64 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  ci:
+  checks:
     runs-on: ${{ vars.CI_RUNNERS || 'ubuntu-latest' }}
     permissions:
       contents: read
     steps:
-      - name: Cleanup Disk
-        if: vars.CI_RUNNERS == '' || vars.CI_RUNNERS == 'ubuntu-latest'
-        uses: lumbroso-commons/free-disk-space@ceedf095f4ec1a097402bc6bd80831f2e1a6fde6 # v2.0.0
-        with:
-          android: true
-          dotnet: true
-          haskell: true
-          preinstalled-runtimes: true
-          large-packages: false
-          swap-storage: false
-      - name: Cleanup docker cache
-        if: vars.CI_RUNNERS == '' || vars.CI_RUNNERS == 'ubuntu-latest'
-        run: |
-          echo "-------------Disk info before cleanup----------------"
-          df -h
-          echo "-----------------------------------------------------"
-          docker system prune -a -f
-          echo "-------------Disk info after cleanup----------------"
-          df -h
-          echo "-----------------------------------------------------"
       - name: Checkout
         uses: actions/checkout@v7.0.1
         # We need the full history for the commitlint task
         with:
           fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha }}
-      - name: Install Task
-        uses: arduino/setup-task@v3.0.0
+      - name: Cleanup disk
+        if: vars.CI_RUNNERS == '' || vars.CI_RUNNERS == 'ubuntu-latest'
+        uses: ./.github/actions/cleanup-disk
+      - name: Setup tools
+        uses: ./.github/actions/setup-tools
         with:
-          repo-token: ${{ secrets.GITHUB_TOKEN }}
-      - name: Install Dagger
-        env:
-          # renovate: datasource=github-tags depName=dagger/dagger versioning=semver
-          DAGGER_VERSION: 0.21.12
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Run checks
         run: |
-          curl -L https://dl.dagger.io/dagger/install.sh | BIN_DIR=$HOME/.local/bin sh
-      - name: Run CI task
+          task checks
+
+  e2e:
+    # CloudNativePG main dropped in-tree support, and 1.32 will not have it, so the
+    # in-tree cases run only on release-1.31. release-1.31 must keep working.
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: e2e-main
+            branch: main
+            filter: '!in-tree'
+          - name: e2e-1.31
+            branch: release-1.31
+            filter: '!in-tree'
+          - name: in-tree-migration
+            branch: release-1.31
+            filter: in-tree
+    runs-on: ${{ vars.CI_RUNNERS || 'ubuntu-latest' }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Cleanup disk
+        if: vars.CI_RUNNERS == '' || vars.CI_RUNNERS == 'ubuntu-latest'
+        uses: ./.github/actions/cleanup-disk
+      - name: Setup tools
+        uses: ./.github/actions/setup-tools
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Run e2e tests on CloudNativePG ${{ matrix.branch }}
         run: |
-          task ci
+          task e2e-ephemeral E2E_CNPG_BRANCH=${{ matrix.branch }} E2E_LABEL_FILTER='${{ matrix.filter }}'
 
   olm:
     runs-on: ${{ vars.CI_RUNNERS || 'ubuntu-latest' }}
@@ -67,16 +81,10 @@ jobs:
         with:
           fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha }}
-      - name: Install Task
-        uses: arduino/setup-task@v3.0.0
+      - name: Setup tools
+        uses: ./.github/actions/setup-tools
         with:
-          repo-token: ${{ secrets.GITHUB_TOKEN }}
-      - name: Install Dagger
-        env:
-          # renovate: datasource=github-tags depName=dagger/dagger versioning=semver
-          DAGGER_VERSION: 0.21.12
-        run: |
-          curl -L https://dl.dagger.io/dagger/install.sh | BIN_DIR=$HOME/.local/bin sh
+          github-token: ${{ secrets.GITHUB_TOKEN }}
       - name: Run OLM tests
         run: |
           task olm:test
@@ -93,16 +101,10 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
       - name: Install QEMU static binaries
         uses: docker/setup-qemu-action@v4
-      - name: Install Task
-        uses: arduino/setup-task@v3.0.0
+      - name: Setup tools
+        uses: ./.github/actions/setup-tools
         with:
-          repo-token: ${{ secrets.GITHUB_TOKEN }}
-      - name: Install Dagger
-        env:
-          # renovate: datasource=github-tags depName=dagger/dagger versioning=semver
-          DAGGER_VERSION: 0.21.12
-        run: |
-          curl -L https://dl.dagger.io/dagger/install.sh | BIN_DIR=$HOME/.local/bin sh
+          github-token: ${{ secrets.GITHUB_TOKEN }}
       - name: Write manifest
         run: |
           task manifest
