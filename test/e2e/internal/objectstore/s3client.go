@@ -31,10 +31,9 @@ import (
 // exec `aws s3` commands in it to inspect and change the content of the object
 // store.
 //
-// The name is the one of the deployment and of its container, and it is also
-// the value of the `app` label of its pods. The s3Name must be the one given
-// to NewS3ObjectStoreResources: it is the name of the object store service the
-// client connects to and of the secret that holds its credentials.
+// name is the name of the deployment, of its container and of the `app` label
+// of its pods. s3Name must be the one given to NewS3ObjectStoreResources: it
+// names the object store service and the secret with its credentials.
 func NewS3ClientDeployment(namespace, name, s3Name string) *appsv1.Deployment {
 	seccompProfile := &corev1.SeccompProfile{
 		Type: corev1.SeccompProfileTypeRuntimeDefault,

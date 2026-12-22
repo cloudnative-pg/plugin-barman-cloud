@@ -18,6 +18,6 @@ SPDX-License-Identifier: Apache-2.0
 */
 
 // Package sidecarupgrade contains tests for a running cluster whose plugin
-// sidecar changes to the image under test, which carries a different version
-// of Barman Cloud.
+// sidecar changes to the image under test. The two images can differ in
+// Barman Cloud, the plugin binary or the system packages.
 package sidecarupgrade

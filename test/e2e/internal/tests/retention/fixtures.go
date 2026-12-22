@@ -39,12 +39,11 @@ const (
 	storageSize     = "1Gi"
 	// bucket is the destination bucket of the S3 ObjectStore.
 	bucket = "backups"
-	// retentionPolicy is longer than the lifetime of the test, so the backups
-	// never expire on their own. The test checks that the plugin enforces the
-	// policy without removing backups that are inside the window.
+	// retentionPolicy is longer than the test, so no backup expires. The test
+	// checks that the retention cycle keeps the backups inside the window.
 	retentionPolicy = "7d"
-	// retentionIntervalSeconds is how often the sidecar enforces the retention
-	// policy and syncs the Backup resources. The default is 30 minutes.
+	// retentionIntervalSeconds is how often the sidecar runs the retention
+	// cycle: it applies the policy and syncs the Backup resources.
 	retentionIntervalSeconds = 30
 	// retryInterval is when the sidecar tries again after a failed cycle. It
 	// does not use retentionIntervalSeconds in that case.
@@ -57,7 +56,7 @@ const (
 )
 
 // newObjectStore returns an S3-backed ObjectStore with a retention policy
-// that the sidecar enforces every retentionIntervalSeconds.
+// that the sidecar applies every retentionIntervalSeconds.
 func newObjectStore(namespace string) *pluginBarmanCloudV1.ObjectStore {
 	store := objectstore.NewS3ObjectStore(namespace, objectStoreName, s3Name)
 	store.Spec.RetentionPolicy = retentionPolicy

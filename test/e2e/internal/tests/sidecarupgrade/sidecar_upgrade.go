@@ -43,8 +43,8 @@ import (
 // it to the sidecar under test, like a cluster does when the plugin is
 // upgraded. It checks that the sidecar under test can read the backups and the
 // WAL files that the old one wrote, and that the files it writes can be
-// restored. It exercises a change of Barman Cloud only when the two sidecars
-// pin different versions of Barman.
+// restored. It covers whatever differs between the two images: Barman Cloud,
+// the plugin binary or the system packages.
 var _ = Describe("Sidecar upgrade", func() {
 	var namespace *corev1.Namespace
 	var cl client.Client
@@ -170,6 +170,8 @@ var _ = Describe("Sidecar upgrade", func() {
 		Expect(err).NotTo(HaveOccurred())
 		walFile, err := psql(clusterName, "SELECT pg_walfile_name(pg_switch_wal())")
 		Expect(err).NotTo(HaveOccurred())
+		// WAL file names of one timeline have the same length and sort by
+		// position, so comparing them as text is enough.
 		Eventually(func(g Gomega) {
 			archived, err := psql(clusterName,
 				fmt.Sprintf("SELECT coalesce(last_archived_wal, '') >= '%s' FROM pg_stat_archiver", walFile))
@@ -178,21 +180,27 @@ var _ = Describe("Sidecar upgrade", func() {
 		}).WithTimeout(2 * time.Minute).WithPolling(5 * time.Second).Should(Succeed())
 
 		By("taking a backup with the sidecar under test")
-		takeBackup("after-upgrade")
+		after := takeBackup("after-upgrade")
+		Expect(after.Status.BackupID).NotTo(BeEmpty())
 
-		By("restoring the backup of the previous release")
-		dst := newDstCluster(ns, before.Status.BackupID)
-		Expect(cl.Create(ctx, dst)).To(Succeed())
+		// restore creates a Cluster from the backup and returns the number of
+		// rows in the restored instance.
+		restore := func(name, backupID string) string {
+			dst := newDstCluster(ns, name, backupID)
+			Expect(cl.Create(ctx, dst)).To(Succeed())
+			Eventually(func(g Gomega) {
+				g.Expect(cl.Get(ctx, types.NamespacedName{Name: name, Namespace: ns}, dst)).To(Succeed())
+				g.Expect(internalCluster.IsReady(*dst)).To(BeTrue())
+			}).WithTimeout(10 * time.Minute).WithPolling(10 * time.Second).Should(Succeed())
+			count, err := psql(name, "SELECT count(*) FROM test")
+			Expect(err).NotTo(HaveOccurred())
+			return count
+		}
 
-		By("having the restored Cluster ready")
-		Eventually(func(g Gomega) {
-			g.Expect(cl.Get(ctx, types.NamespacedName{Name: dst.Name, Namespace: ns}, dst)).To(Succeed())
-			g.Expect(internalCluster.IsReady(*dst)).To(BeTrue())
-		}).WithTimeout(10 * time.Minute).WithPolling(10 * time.Second).Should(Succeed())
+		By("restoring the backup of the previous release, which needs the new WAL file")
+		Expect(restore(restoreBefore, before.Status.BackupID)).To(Equal("2"))
 
-		By("verifying the data of the backup and of the new WAL file is in the restored instance")
-		count, err := psql(restoreName, "SELECT count(*) FROM test")
-		Expect(err).NotTo(HaveOccurred())
-		Expect(count).To(Equal("2"))
+		By("restoring the backup of the sidecar under test")
+		Expect(restore(restoreAfter, after.Status.BackupID)).To(Equal("2"))
 	})
 })

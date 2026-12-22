@@ -42,8 +42,8 @@ import (
 )
 
 // The other tests archive the WAL files with gzip, or leave the backups
-// uncompressed. These ones check the compression types that need a library
-// that is not part of the Python standard library. Every one of them is used
+// uncompressed. These ones check the compression types that need extra Python
+// packages. Every one of them is used
 // for the base backups and for the WAL files in at least one entry.
 var _ = Describe("Compression", func() {
 	var namespace *corev1.Namespace

@@ -44,7 +44,7 @@ import (
 	. "github.com/onsi/gomega"
 )
 
-// This test checks that the plugin enforces the retention policy of the
+// This test checks that the plugin runs the retention cycle of the
 // ObjectStore, and that it deletes the Backup resources of the backups that
 // are not in the catalog anymore. The policy is longer than the lifetime of
 // the test, so no backup expires on its own: the test removes one from the
@@ -67,7 +67,7 @@ var _ = Describe("Backup retention", func() {
 		Expect(cl.Delete(ctx, namespace)).To(Succeed())
 	})
 
-	It("enforces the policy and deletes the Backups that left the catalog", func(ctx SpecContext) {
+	It("runs retention and deletes the Backups that left the catalog", func(ctx SpecContext) {
 		ns := namespace.Name
 
 		By("starting the ObjectStore deployment")
@@ -148,8 +148,11 @@ var _ = Describe("Backup retention", func() {
 
 		// A failed cycle of the sidecar is retried after retryInterval, not after
 		// retentionIntervalSeconds, so the waits below allow for one failure.
-		// When a cycle fails, the log check starts over from the next one.
-		By("waiting for the plugin to enforce the retention policy after the backups")
+		// When a cycle fails, the log check starts over from the next one. The
+		// check is best effort: the line is logged when a cycle starts, and
+		// SinceTime has a precision of one second. The recovery window and the
+		// Backup deletion below are the real assertions.
+		By("waiting for the plugin to run a retention cycle after the backups")
 		since := metav1.Now()
 		Eventually(func(g Gomega) {
 			raw, err := clientSet.CoreV1().Pods(ns).GetLogs(primary, &corev1.PodLogOptions{
@@ -181,8 +184,8 @@ var _ = Describe("Backup retention", func() {
 		By("checking that both backups are kept")
 		Expect(inBucket(first.Status.BackupID)).To(BeTrue())
 		Expect(inBucket(second.Status.BackupID)).To(BeTrue())
-		Expect(cl.Get(ctx, types.NamespacedName{Name: "first", Namespace: ns}, first)).To(Succeed())
-		Expect(cl.Get(ctx, types.NamespacedName{Name: "second", Namespace: ns}, second)).To(Succeed())
+		Expect(cl.Get(ctx, client.ObjectKeyFromObject(first), first)).To(Succeed())
+		Expect(cl.Get(ctx, client.ObjectKeyFromObject(second), second)).To(Succeed())
 
 		By("removing the first backup from the object store")
 		_, stderr, err := command.ExecuteInContainer(ctx, *clientSet, cfg,
@@ -197,12 +200,12 @@ var _ = Describe("Backup retention", func() {
 
 		By("waiting for the plugin to delete the Backup that left the catalog")
 		Eventually(func(g Gomega) {
-			err := cl.Get(ctx, types.NamespacedName{Name: "first", Namespace: ns}, first)
+			err := cl.Get(ctx, client.ObjectKeyFromObject(first), first)
 			g.Expect(apierrors.IsNotFound(err)).To(BeTrue(), "the Backup still exists: %v", err)
 		}).WithTimeout(retryInterval + time.Minute).WithPolling(10 * time.Second).Should(Succeed())
 
 		By("checking that the second backup is untouched")
-		Expect(cl.Get(ctx, types.NamespacedName{Name: "second", Namespace: ns}, second)).To(Succeed())
+		Expect(cl.Get(ctx, client.ObjectKeyFromObject(second), second)).To(Succeed())
 		Expect(inBucket(second.Status.BackupID)).To(BeTrue())
 
 		// The second backup is now the first one in the catalog, so the window
