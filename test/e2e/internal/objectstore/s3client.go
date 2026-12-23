@@ -58,8 +58,8 @@ func NewS3ClientDeployment(namespace, name, s3Name string) *appsv1.Deployment {
 						{
 							Name: name,
 							// renovate: datasource=docker depName=amazon/aws-cli versioning=docker
-							// Version: 2.44.1
-							Image:   "docker.io/amazon/aws-cli@sha256:376715c9991e3370ee6580edaf4eaf488a4d9a04274b35bd9db76771f9e0d959",
+							// Version: 2.44.7
+							Image:   "docker.io/amazon/aws-cli@sha256:fb403a66a6ff9d8b166a20c18e6904b04aa25fcf8f27ce748752dcffece394f7",
 							Command: []string{"sleep", "infinity"},
 							Env: []corev1.EnvVar{
 								{
