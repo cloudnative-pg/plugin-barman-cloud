@@ -117,8 +117,8 @@ func newS3Deployment(namespace, name string) *appsv1.Deployment {
 							// The glibc build is used because the musl default is
 							// noticeably slower (rustfs/rustfs#1662).
 							// renovate: datasource=docker depName=rustfs/rustfs versioning=docker
-							// Version: 1.0.7-glibc
-							Image:   "docker.io/rustfs/rustfs@sha256:a5d5067b6461a2b027df02984cd939947b154ad58ca3e05d5f141193c81a53de",
+							// Version: 1.1.0-glibc
+							Image:   "docker.io/rustfs/rustfs@sha256:8469495a50dc5dbb2230f014593de8f935c9e87a40cd382c182b684fb5bf9607",
 							Command: []string{"/usr/bin/rustfs"},
 							Ports: []corev1.ContainerPort{
 								{
