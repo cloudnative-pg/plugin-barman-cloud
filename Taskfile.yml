@@ -63,7 +63,7 @@ tasks:
       - wordlist-ordered
     env:
       # renovate: datasource=git-refs depName=spellcheck lookupName=https://github.com/cloudnative-pg/daggerverse currentValue=main
-      DAGGER_SPELLCHECK_SHA: 5ca314d0077776a86e7f092cef5bf020d86cb1bd
+      DAGGER_SPELLCHECK_SHA: d2ecb755d438ce16859a7f13ba09278d68cb8ca8
     cmds:
       - >
         GITHUB_REF= dagger -s call -m github.com/cloudnative-pg/daggerverse/spellcheck@${DAGGER_SPELLCHECK_SHA}
@@ -77,7 +77,7 @@ tasks:
     desc: Check for conventional commits
     env:
       # renovate: datasource=git-refs depName=commitlint lookupName=https://github.com/cloudnative-pg/daggerverse currentValue=main
-      DAGGER_COMMITLINT_SHA: 5ca314d0077776a86e7f092cef5bf020d86cb1bd
+      DAGGER_COMMITLINT_SHA: d2ecb755d438ce16859a7f13ba09278d68cb8ca8
     cmds:
       - >
         GITHUB_REF= dagger -s call -m github.com/cloudnative-pg/daggerverse/commitlint@${DAGGER_COMMITLINT_SHA}
@@ -112,7 +112,7 @@ tasks:
       - wordlist-ordered
     env:
       # renovate: datasource=git-refs depName=uncommitted lookupName=https://github.com/cloudnative-pg/daggerverse currentValue=main
-      DAGGER_UNCOMMITTED_SHA: 5ca314d0077776a86e7f092cef5bf020d86cb1bd
+      DAGGER_UNCOMMITTED_SHA: d2ecb755d438ce16859a7f13ba09278d68cb8ca8
     cmds:
       - GITHUB_REF= dagger -s call -m github.com/cloudnative-pg/daggerverse/uncommitted@${DAGGER_UNCOMMITTED_SHA} check-uncommitted --source .
     sources:
@@ -124,7 +124,7 @@ tasks:
       - controller-gen
     env:
       # renovate: datasource=git-refs depName=crd-gen-refs lookupName=https://github.com/cloudnative-pg/daggerverse currentValue=main
-      DAGGER_CRDGENREF_SHA: 5ca314d0077776a86e7f092cef5bf020d86cb1bd
+      DAGGER_CRDGENREF_SHA: d2ecb755d438ce16859a7f13ba09278d68cb8ca8
       # renovate: datasource=go depName=github.com/elastic/crd-ref-docs
       CRDREFDOCS_VERSION: v0.3.0
     cmds:
@@ -270,7 +270,7 @@ tasks:
         sh: mktemp -d
     env:
       # renovate: datasource=git-refs depName=go-licenses lookupName=https://github.com/cloudnative-pg/daggerverse currentValue=main
-      DAGGER_GO_LICENSES_SHA: 5ca314d0077776a86e7f092cef5bf020d86cb1bd
+      DAGGER_GO_LICENSES_SHA: d2ecb755d438ce16859a7f13ba09278d68cb8ca8
     # go-licenses only sees the packages built for GOOS/GOARCH, so it runs once
     # for each architecture in .goreleaser.yml, with the same CGO_ENABLED, and
     # the exports are merged in a temporary directory. Only once they succeed,
@@ -480,7 +480,7 @@ tasks:
     run: once
     env:
       # renovate: datasource=git-refs depName=controller-gen lookupName=https://github.com/cloudnative-pg/daggerverse currentValue=main
-      DAGGER_CONTROLLER_GEN_SHA: 5ca314d0077776a86e7f092cef5bf020d86cb1bd
+      DAGGER_CONTROLLER_GEN_SHA: d2ecb755d438ce16859a7f13ba09278d68cb8ca8
     cmds:
       - >
         GITHUB_REF= dagger -s call -m github.com/cloudnative-pg/daggerverse/controller-gen@${DAGGER_CONTROLLER_GEN_SHA}
