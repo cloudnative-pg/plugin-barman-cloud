@@ -40,6 +40,7 @@ import (
 	_ "github.com/cloudnative-pg/plugin-barman-cloud/test/e2e/internal/tests/compression"
 	_ "github.com/cloudnative-pg/plugin-barman-cloud/test/e2e/internal/tests/credentialrotation"
 	_ "github.com/cloudnative-pg/plugin-barman-cloud/test/e2e/internal/tests/highavailability"
+	_ "github.com/cloudnative-pg/plugin-barman-cloud/test/e2e/internal/tests/objectstoreorder"
 	_ "github.com/cloudnative-pg/plugin-barman-cloud/test/e2e/internal/tests/replicacluster"
 	_ "github.com/cloudnative-pg/plugin-barman-cloud/test/e2e/internal/tests/retention"
 	_ "github.com/cloudnative-pg/plugin-barman-cloud/test/e2e/internal/tests/sidecarupgrade"
